@@ -18,6 +18,8 @@ EOF
 
 ./autologin-on-tty.sh
 
+./ignore-lid-close.sh ignore
+
 if systemctl list-units --full -all | grep lightdm.service; then
     sudo systemctl disable lightdm.service
     sudo systemctl stop lightdm.service
