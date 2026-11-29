@@ -24,7 +24,7 @@ fi
 
 if test ${#PROBLEMS[@]} -gt 0; then
     MSG="$(hostname): $(printf '%s; ' "${PROBLEMS[@]}")"
-    MSG=${MSG%; }
+    MSG="${MSG%; }; run boot-cleanup.sh"
     echo "${MSG}" >&2
     "$(dirname "$(realpath "$0")")/alert-now" -n "${MSG}"
     exit 1
