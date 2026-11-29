@@ -69,10 +69,11 @@ fi
 
 if test ${#PURGE[@]} -gt 0; then
     read -r -p "purge these? [y/N] " ANSWER
-    test "${ANSWER}" = y
+    if test "${ANSWER}" = y; then
     # dpkg rather than apt: apt would first retry configuring the packages
     # that failed for lack of space, and fail again.
     sudo dpkg --purge "${PURGE[@]}"
+    fi
 fi
 
 ./initramfs-modules.sh
