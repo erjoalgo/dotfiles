@@ -30,6 +30,18 @@ if test "$(uname -r)" != "${NEWEST_KERNEL}"; then
     exit 1
 fi
 
+largest-kb() { du -k "$@" | cut -f1 | sort -n | tail -1; }
+BOOT_NEED_MB=${BOOT_NEED_MB:-$(( (2 * $(largest-kb /boot/initrd.img-*) + $(largest-kb /boot/vmlinuz-*)) / 1024 ))}
+BOOT_FREE_MB=$(df --output=avail -BM /boot | tail -1 | tr -dc 0-9)
+if test "${BOOT_FREE_MB}" -lt "${BOOT_NEED_MB}"; then
+    echo "only ${BOOT_FREE_MB}M free on /boot, need ${BOOT_NEED_MB}M (BOOT_NEED_MB);" \
+         "purge kernels you don't boot, e.g. one of:" >&2
+    dpkg-query -W -f '${db:Status-Abbrev}${Package}\n' 'linux-image-[0-9]*' |
+        grep -oP '^ii +\K.*' |
+        grep -v -x -F -e "linux-image-$(uname -r)" -e "linux-image-${NEWEST_KERNEL}" >&2 || true
+    exit 1
+fi
+
 dpkg --get-selections '*'
 
 sudo apt list '?obsolete'
