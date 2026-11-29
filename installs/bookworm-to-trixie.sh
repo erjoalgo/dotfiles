@@ -31,6 +31,10 @@ if test -z "${RESUMING}" && test "$(uname -r)" != "${NEWEST_KERNEL}"; then
     exit 1
 fi
 
+# Make room on /boot for the trixie kernel and its initrds, and finish a
+# previous run that failed halfway (it runs dpkg --configure -a).
+"$(dirname "$(readlink -f "$0")")/../bin/boot-cleanup.sh"
+
 largest-kb() { du -k "$@" | cut -f1 | sort -n | tail -1; }
 BOOT_NEED_MB=${BOOT_NEED_MB:-$(( (2 * $(largest-kb /boot/initrd.img-*) + $(largest-kb /boot/vmlinuz-*)) / 1024 ))}
 BOOT_FREE_MB=$(df --output=avail -BM /boot | tail -1 | tr -dc 0-9)
@@ -41,11 +45,6 @@ if test "${BOOT_FREE_MB}" -lt "${BOOT_NEED_MB}"; then
         grep -oP '^ii +\K.*' |
         grep -v -x -F -e "linux-image-$(uname -r)" -e "linux-image-${NEWEST_KERNEL}" >&2 || true
     exit 1
-fi
-
-if test -n "${RESUMING}"; then
-    echo "${RESUMING}"
-    sudo dpkg --configure -a
 fi
 
 dpkg --get-selections '*'
