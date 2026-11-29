@@ -24,7 +24,7 @@ while getopts "nh" OPT; do
     esac
 done
 
-cd "$(dirname "$(realpath "$0")")"
+cd "$(dirname "$(realpath "$0")")/../installs"
 
 # Installed images, including half-configured ones (not config-files-only).
 VERSIONS=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-image-[0-9]*' |
