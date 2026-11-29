@@ -40,10 +40,7 @@ BOOT_NEED_MB=${BOOT_NEED_MB:-$(( (2 * $(largest-kb /boot/initrd.img-*) + $(large
 BOOT_FREE_MB=$(df --output=avail -BM /boot | tail -1 | tr -dc 0-9)
 if test "${BOOT_FREE_MB}" -lt "${BOOT_NEED_MB}"; then
     echo "only ${BOOT_FREE_MB}M free on /boot, need ${BOOT_NEED_MB}M (BOOT_NEED_MB);" \
-         "purge kernels you don't boot, e.g. one of:" >&2
-    dpkg-query -W -f '${db:Status-Abbrev}${Package}\n' 'linux-image-[0-9]*' |
-        grep -oP '^ii +\K.*' |
-        grep -v -x -F -e "linux-image-$(uname -r)" -e "linux-image-${NEWEST_KERNEL}" >&2 || true
+         "rerun and let boot-cleanup.sh purge old kernels or choose dep" >&2
     exit 1
 fi
 
