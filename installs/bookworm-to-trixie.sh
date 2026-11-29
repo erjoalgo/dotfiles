@@ -35,15 +35,6 @@ fi
 # previous run that failed halfway (it runs dpkg --configure -a).
 "$(dirname "$(readlink -f "$0")")/../bin/boot-cleanup.sh"
 
-largest-kb() { du -k "$@" | cut -f1 | sort -n | tail -1; }
-BOOT_NEED_MB=${BOOT_NEED_MB:-$(( (2 * $(largest-kb /boot/initrd.img-*) + $(largest-kb /boot/vmlinuz-*)) / 1024 ))}
-BOOT_FREE_MB=$(df --output=avail -BM /boot | tail -1 | tr -dc 0-9)
-if test "${BOOT_FREE_MB}" -lt "${BOOT_NEED_MB}"; then
-    echo "only ${BOOT_FREE_MB}M free on /boot, need ${BOOT_NEED_MB}M (BOOT_NEED_MB);" \
-         "rerun and let boot-cleanup.sh purge old kernels or choose dep" >&2
-    exit 1
-fi
-
 dpkg --get-selections '*'
 
 sudo apt list '?obsolete'
