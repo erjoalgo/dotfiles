@@ -24,8 +24,9 @@ for DIR in / /var/cache/apt/archives; do
     fi
 done
 
+RESUMING=$(dpkg --audit || true)
 NEWEST_KERNEL=$(ls /boot/vmlinuz-* | sed 's|^/boot/vmlinuz-||' | sort -V | tail -1)
-if test "$(uname -r)" != "${NEWEST_KERNEL}"; then
+if test -z "${RESUMING}" && test "$(uname -r)" != "${NEWEST_KERNEL}"; then
     echo "running kernel $(uname -r) but ${NEWEST_KERNEL} is installed: reboot first" >&2
     exit 1
 fi
@@ -40,6 +41,11 @@ if test "${BOOT_FREE_MB}" -lt "${BOOT_NEED_MB}"; then
         grep -oP '^ii +\K.*' |
         grep -v -x -F -e "linux-image-$(uname -r)" -e "linux-image-${NEWEST_KERNEL}" >&2 || true
     exit 1
+fi
+
+if test -n "${RESUMING}"; then
+    echo "${RESUMING}"
+    sudo dpkg --configure -a
 fi
 
 dpkg --get-selections '*'
