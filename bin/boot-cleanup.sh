@@ -24,7 +24,7 @@ while getopts "nh" OPT; do
     esac
 done
 
-cd "$(dirname "$(realpath "$0")")"
+cd "$(dirname "$(realpath "$0")")/../installs"
 
 # Installed images, including half-configured ones (not config-files-only).
 VERSIONS=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'linux-image-[0-9]*' |
@@ -69,10 +69,11 @@ fi
 
 if test ${#PURGE[@]} -gt 0; then
     read -r -p "purge these? [y/N] " ANSWER
-    test "${ANSWER}" = y
+    if test "${ANSWER}" = y; then
     # dpkg rather than apt: apt would first retry configuring the packages
     # that failed for lack of space, and fail again.
     sudo dpkg --purge "${PURGE[@]}"
+    fi
 fi
 
 ./initramfs-modules.sh

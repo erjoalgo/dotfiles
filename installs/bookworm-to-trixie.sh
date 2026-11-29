@@ -24,11 +24,18 @@ for DIR in / /var/cache/apt/archives; do
     fi
 done
 
+# dpkg --audit lists packages left unpacked or unconfigured, as an
+# interrupted dpkg run (e.g. a failed upgrade) leaves them.
+DPKG_UNFINISHED=$(dpkg --audit || true)
 NEWEST_KERNEL=$(ls /boot/vmlinuz-* | sed 's|^/boot/vmlinuz-||' | sort -V | tail -1)
-if test "$(uname -r)" != "${NEWEST_KERNEL}"; then
+if test -z "${DPKG_UNFINISHED}" && test "$(uname -r)" != "${NEWEST_KERNEL}"; then
     echo "running kernel $(uname -r) but ${NEWEST_KERNEL} is installed: reboot first" >&2
     exit 1
 fi
+
+# Make room on /boot for the trixie kernel and its initrds, and finish a
+# previous run that failed halfway (it runs dpkg --configure -a).
+"$(dirname "$(readlink -f "$0")")/../bin/boot-cleanup.sh"
 
 dpkg --get-selections '*'
 
