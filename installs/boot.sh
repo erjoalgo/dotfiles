@@ -380,7 +380,15 @@ NAutoVTs=6
 ReserveVT=6
 EOF
 
-sudo ${APT_GET} install -y resolvconf net-tools dnsutils
+# Installing resolvconf makes /etc/resolv.conf its own file, which only
+# gets nameservers when DHCP next renews; until then nothing resolves.
+# Hand it the current ones. On reruns they're the ones it already has.
+NAMESERVERS=$(grep '^nameserver' /etc/resolv.conf || true)
+sudo ${APT_GET} install -y resolvconf
+if test -n "${NAMESERVERS}"; then
+  sudo resolvconf -a boot-sh <<< "${NAMESERVERS}"
+fi
+sudo ${APT_GET} install -y net-tools dnsutils
 
 X_WWW_BROWSER=$(which x-www-browsers) || X_WWW_BROWSER="/usr/bin/x-www-browser"
 
