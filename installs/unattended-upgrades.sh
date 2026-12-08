@@ -24,7 +24,8 @@ EOF
 # Versioned kernel images marked manual (e.g. left over from a release
 # upgrade) are never removed; leave that to the linux-image-<flavor>
 # metapackage, which keeps the current kernel installed.
-apt-mark showmanual | grep -E '^linux-image-[0-9]' | xargs -r sudo apt-mark auto
+apt-mark showmanual | { grep -E '^linux-image-[0-9]' || true; } \
+    | xargs -r sudo apt-mark auto
 
 # 4. Make sure the timers are on
 sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
