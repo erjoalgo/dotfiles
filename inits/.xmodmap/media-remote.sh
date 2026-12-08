@@ -8,7 +8,7 @@ set -euo pipefail
 export DISPLAY=${DISPLAY:-:$(ls /tmp/.X11-unix | tr -d 'X')}
 export XAUTHORITY=${XAUTHORITY:-${HOME}/.Xauthority}
 
-REMOTE_ID=$(xinput list | grep -P '2[.]4G Mouse[ \t]*id=.*keyboard' | grep -Po '(?<=id=)[0-9]+')
+REMOTE_ID=$(xinput list | grep -P '2[.]4G Mouse[ \t]*id=.*keyboard' | { grep -Po '(?<=id=)[0-9]+' || true; })
 
 REMOTE_NAME="media_remote"
 # SYMBOLS_FILE=/tmp/xkb/symbols/custom
