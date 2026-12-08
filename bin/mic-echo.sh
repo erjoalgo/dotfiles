@@ -21,7 +21,8 @@ shift $((OPTIND -1))
 if test "${STATUS:-}" = on; then
     pactl load-module module-loopback latency_msec=1
 elif test "${STATUS:-}" = off; then
-    IDX=$(pactl list short modules | grep module-loopback | cut -f1)
+    IDX=$(pactl list short modules | { grep module-loopback || true; } | cut -f1)
+    test -n "${IDX}" || exit 0
     pactl unload-module "${IDX}"
 else
     usage
