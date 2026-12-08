@@ -3,14 +3,14 @@
 set -euo pipefail
 
 function usage  {
-    echo "usage: expose-remote-port -t <SSH_HOST> [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]..."
+    echo "usage: expose-remote-port -t <SSH_HOST> [-b <LOCAL_BIND_ADDRESS>] [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]..."
 }
 
 
 COMMAND=(ssh -N)
 R_OPTS=()
 
-while getopts "r:R:t:h" OPT; do
+while getopts "b:r:R:t:h" OPT; do
     case ${OPT} in
         r)
             R_OPT=${OPTARG}
@@ -18,6 +18,9 @@ while getopts "r:R:t:h" OPT; do
             ;;
         R)
             REMOTE_HOST=${OPTARG}
+            ;;
+        b)
+            BIND_ADDRESS=${OPTARG}
             ;;
         t)
             SSH_HOST_SPEC=${OPTARG}
@@ -43,7 +46,7 @@ for R_OPT in ${R_OPTS[@]}; do
     LOCAL_LISTEN_PORT=$(cut -d: -f2 <<< "${R_OPT}")
     LOCAL_LISTEN_PORT=${LOCAL_LISTEN_PORT:-${REMOTE_SERVICE_PORT}}
 
-    FORWARD_SPEC="${LOCAL_LISTEN_PORT}:${REMOTE_HOST}:${REMOTE_SERVICE_PORT} "
+    FORWARD_SPEC="${BIND_ADDRESS:+${BIND_ADDRESS}:}${LOCAL_LISTEN_PORT}:${REMOTE_HOST}:${REMOTE_SERVICE_PORT} "
     COMMAND+=(-L "${FORWARD_SPEC}")
 done
 
