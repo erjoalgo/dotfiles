@@ -8,7 +8,7 @@ function rec {
         return
     fi
     echo ${PID}
-    CHILDREN=$(pgrep -P ${PID})
+    CHILDREN=$(pgrep -P ${PID} || true)
     for CHILD in ${CHILDREN}; do
         rec ${CHILD}
     done
