@@ -5,7 +5,7 @@ set -euo pipefail
 PID=${1} && shift
 
 for CHILD_PID in $(process-children ${PID}); do
-  sudo lsof -Pan -p ${CHILD_PID} -i
+  sudo lsof -Pan -p ${CHILD_PID} -i || true
 done
 
 # Local Variables:
