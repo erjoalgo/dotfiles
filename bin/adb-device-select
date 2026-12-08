@@ -5,8 +5,9 @@ DEVICES=$(adb devices)
 echo "${DEVICES}" 1>&2
 
 echo "select adb device: " 1>&2
-DEVICES=$(grep -vF 'List of devices attached'  <<< "${DEVICES}"| \
+DEVICES=$({ grep -vF 'List of devices attached'  <<< "${DEVICES}" || true; }| \
               cut -f1 -d' ')
+test -n "${DEVICES}" || { echo "no adb devices attached" >&2; exit 1; }
 select DEVICE in ${DEVICES}; do
     break
 done
