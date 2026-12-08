@@ -130,7 +130,7 @@ for _ in $(seq 2); do
     if chromeurl --install-manifest all; then
         break
     fi
-    mkdir ~/.config/chromium
+    mkdir -p ~/.config/chromium
 done
 popd
 
