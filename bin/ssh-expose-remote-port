@@ -7,7 +7,7 @@ function usage  {
 }
 
 
-COMMAND=(ssh -N)
+COMMAND=(ssh -N -o ExitOnForwardFailure=yes)
 R_OPTS=()
 
 while getopts "b:r:R:t:h" OPT; do
