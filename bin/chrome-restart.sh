@@ -7,7 +7,7 @@ pgrep -af chrom
 SELF_PID=$$
 
 while PIDS=$(pgrep -A -af chrom |  grep -v ${SELF_PID}); do
-    cut -f1 -d' ' <<< "${PIDS}" | xargs -L1 kill
+    cut -f1 -d' ' <<< "${PIDS}" | xargs -L1 kill || true
     sleep 1;
 done
 
