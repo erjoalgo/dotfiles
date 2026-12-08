@@ -9,7 +9,8 @@ IFS=$'\n'
 for LINE in ${LIST}; do
     echo "listening to events from: ${LINE}"
     DEVICE_ID=$(grep -Po '(?<=id=)[0-9]+' <<< "${LINE}")
-    if ! xinput --list-props "$DEVICE_ID" | grep -qP '^\s+Device Node.*/dev/input/event'; then
+    if ! PROPS=$(xinput --list-props "$DEVICE_ID") \
+            || ! grep -qP '^\s+Device Node.*/dev/input/event' <<< "${PROPS}"; then
         continue
     fi
     xinput --test ${DEVICE_ID} &
