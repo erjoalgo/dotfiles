@@ -383,7 +383,8 @@ EOF
 # Installing resolvconf makes /etc/resolv.conf its own file, which only
 # gets nameservers when DHCP next renews; until then nothing resolves.
 # Hand it the current ones on first install.
-if ! test -x /sbin/resolvconf; then
+RESOLVCONF_STATUS=$(dpkg-query -W -f='${db:Status-Status}' resolvconf || true)
+if test "${RESOLVCONF_STATUS}" != installed; then
   NAMESERVERS=$(grep '^nameserver' /etc/resolv.conf || true)
   sudo ${APT_GET} install -y resolvconf
   if test -n "${NAMESERVERS}"; then
