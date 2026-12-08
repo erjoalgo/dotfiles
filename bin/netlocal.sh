@@ -27,7 +27,7 @@ DEBUG=false
 function cleanup {
     for TABLE in iptables ip6tables; do
         MATCHING_RULES=$(sudo ${TABLE} -L OUTPUT --line-numbers |  \
-                             grep "${GNAME}")
+                             { grep "${GNAME}" || true; })
         if test ${DEBUG} = true; then
             echo "${MATCHING_RULES}"
             set -x
