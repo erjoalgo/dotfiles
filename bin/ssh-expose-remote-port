@@ -3,7 +3,7 @@
 set -euo pipefail
 
 function usage  {
-    echo "usage: expose-remote-port -t <SSH_HOST> [-b <LOCAL_BIND_ADDRESS>] [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]..."
+    echo "usage: expose-remote-port -t <SSH_HOST> [-b <LOCAL_BIND_ADDRESS>] [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]... [-- <SSH_OPTION>...]"
 }
 
 
@@ -33,6 +33,8 @@ while getopts "b:r:R:t:h" OPT; do
     esac
 done
 shift $((OPTIND -1))
+# Anything after -- goes to ssh as is, e.g. -o ServerAliveInterval=30.
+COMMAND+=("$@")
 
 if test -z "${SSH_HOST_SPEC:-}" -o ${#R_OPTS[@]} == 0; then
     usage
