@@ -355,7 +355,7 @@ fi
 insert-text-block "# 391f301e-c328-43f2-84ff-94de868293c7-ssh-send-env-desktop-group-number"  \
   "${HOME}/.ssh/config" << EOF
 # Services' ssh (e.g. tunnels) sets SSH_NO_RFWD=1 to skip this block.
-Match host * !exec "test x\$SSH_NO_RFWD != x"
+Match host * !exec "test -n \\"\$SSH_NO_RFWD\\""
     SendEnv DESKTOP_GROUP_NUMBER
     RemoteForward /tmp/.x-service-$(hostname)-\${RANDOM}.sock localhost:1959
 EOF
