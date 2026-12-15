@@ -27,9 +27,9 @@ case "$event" in
     type=$(jq -r '.notification_type // empty' <<<"$payload")
     case "$type" in idle_prompt|auth_success) exit 0 ;; esac
     msg=$(jq -r '.message // "Claude needs your input"' <<<"$payload")
-    notify-send-stumpwm -m "Claude waiting [$project, $took]: $msg"
+    notify-send "Claude waiting [$project, $took]: $msg"
     ;;
   done)
-    notify-send-stumpwm -m "Claude responded [$project, $took]"
+    notify-send "Claude responded [$project, $took]"
     ;;
 esac

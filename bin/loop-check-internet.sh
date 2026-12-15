@@ -26,9 +26,9 @@ DELAY=${DELAY:-2}
 
 while true; do
   if ! timeout ${TIMEOUT} curl google.com; then
-    notify-send-stumpwm -m 'wifi disconnected'
+    notify-send 'wifi disconnected'
     sleep 1
-    notify-send-stumpwm -m ' '
+    notify-send ' '
   fi
   sleep ${DELAY}
 done

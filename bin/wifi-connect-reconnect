@@ -23,12 +23,12 @@ while true; do
 
     if test "${RECONNECT}" = true; then
         while true; do
-            notify-send-stumpwm -m "reconnecing..." -cred
+            notify-send -u critical "reconnecting..."
             if wifi-connect ${ARGS}; then
                 break
             fi
         done
-        notify-send-stumpwm -m "reconnected" -cgreen
+        notify-send -h string:color:green "reconnected"
     fi
 
     sleep ${INTERVAL_SECS}

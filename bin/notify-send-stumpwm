@@ -1,93 +1,69 @@
 #!/bin/bash
-# Show a message in stumpwm through x-service. Called as notify-send (a
-# symlink), takes notify-send's arguments: [OPTIONS] SUMMARY [BODY].
+# Show a message in stumpwm through x-service. Installed as notify-send (a
+# symlink) and takes notify-send's arguments: [OPTIONS] SUMMARY [BODY].
+# Critical urgency shows in red; a "-h string:color:NAME" hint picks any
+# other stumpwm color. Other options are accepted and ignored.
 
 set -euo pipefail
 
 function usage {
-  echo "notify-send-stumpwm -m <MESSAGE> [ -c <COLOR> ] [ -p <PORT> ]"
-  echo "or, as notify-send: notify-send [-u low|normal|critical] SUMMARY [BODY]"
+    echo "notify-send [-u low|normal|critical] [-h string:color:NAME] SUMMARY [BODY]"
 }
 
-function send {
-  local message="$1"
-  local color="${2:-}"
-  local -a color_header=()
-  if [ -n "$color" ]; then
-    color_header=(-H "STUMPWM-MESSAGE-COLOR:$color")
-  fi
-  x-service-curl "/notify" -d "$message" "${color_header[@]}"
+function send_to_stumpwm {
+    local message="$1"
+    local color="$2"
+    local -a color_header=()
+    if [ -n "$color" ]; then
+        color_header=(-H "STUMPWM-MESSAGE-COLOR:$color")
+    fi
+    x-service-curl "/notify" -d "$message" "${color_header[@]}"
 }
 
-# notify-send's options, so callers written for it work unchanged. Only
-# urgency is used (critical shows in red); the rest are accepted and ignored.
-function notify_send_compat {
-  local urgency=normal
-  local -a positional=()
-  while [ $# -gt 0 ]; do
-    local arg="$1"
-    local value="${2:-}"
-    case "$arg" in
-      -u|--urgency) urgency="$value"; shift 2 ;;
-      --urgency=*) urgency="${arg#*=}"; shift ;;
-      -t|-a|-i|-c|-h|-A|-r|--expire-time|--app-name|--icon|--category|--hint|--action|--replace-id)
-        shift 2 ;;
-      -e|-w|-p|--transient|--wait|--print-id|--*=*) shift ;;
-      -\?|--help) usage; exit 0 ;;
-      --) shift; positional+=("$@"); break ;;
-      *) positional+=("$arg"); shift ;;
+function color_from_hint {
+    local hint="$1"
+    case "$hint" in
+        string:color:*) echo "${hint#string:color:}" ;;
     esac
-  done
-  if [ "${#positional[@]}" -eq 0 ]; then
-    echo "notify-send: no summary specified" >&2
-    exit 1
-  fi
-  local summary="${positional[0]}"
-  local body="${positional[1]:-}"
-  local message="$summary"
-  if [ -n "$body" ]; then
-    message="$summary
-$body"
-  fi
-  local color=""
-  if [ "$urgency" = critical ]; then
-    color=red
-  fi
-  send "$message" "$color"
 }
 
-if [ "$(basename "$0")" = notify-send ]; then
-  notify_send_compat "$@"
-  exit 0
-fi
-
-COLOR=""
-
-while getopts "m:c:p:hH" OPT; do
-  case ${OPT} in
-    m)
-      MESSAGE=${OPTARG}
-      ;;
-    c)
-      COLOR=${OPTARG}
-      ;;
-    p)
-      NOTIFY_SEND_STUMPWM_PORTS=${OPTARG}
-      ;;
-    H)
-      # accept messages from an ssh session via reverse tunnel
-      HOST=${OPTARG}
-      ;;
-    h)
-      usage
-      exit 0
-      ;;
-  esac
+urgency=normal
+color=""
+positional=()
+while [ $# -gt 0 ]; do
+    arg="$1"
+    value="${2:-}"
+    case "$arg" in
+        -u|--urgency) urgency="$value"; shift 2 ;;
+        --urgency=*) urgency="${arg#*=}"; shift ;;
+        -h|--hint) color="$(color_from_hint "$value")"; shift 2 ;;
+        --hint=*) color="$(color_from_hint "${arg#*=}")"; shift ;;
+        -t|-a|-i|-c|-A|-r|--expire-time|--app-name|--icon|--category|--action|--replace-id)
+            shift 2 ;;
+        -e|-w|-p|--transient|--wait|--print-id|--*=*) shift ;;
+        -\?|--help) usage; exit 0 ;;
+        --) shift; positional+=("$@"); break ;;
+        *) positional+=("$arg"); shift ;;
+    esac
 done
 
-send "${MESSAGE}" "${COLOR}"
+if [ "${#positional[@]}" -eq 0 ]; then
+    echo "notify-send: no summary specified" >&2
+    exit 1
+fi
+summary="${positional[0]}"
+body="${positional[1]:-}"
+message="$summary"
+if [ -n "$body" ]; then
+    message="$summary
+$body"
+fi
+if [ "$urgency" = critical ] && [ -z "$color" ]; then
+    color=red
+fi
+send_to_stumpwm "$message" "$color"
 
 # Local Variables:
 # mode: sh
-# compile-command: "./notify-send-stumpwm -m 'hello world' -c green"
+# compile-command: "./notify-send -h string:color:green 'hello world'"
 # End:

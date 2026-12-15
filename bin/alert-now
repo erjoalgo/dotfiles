@@ -24,8 +24,7 @@ MSG="alert: ${NAME}"
 if test "${BEEP}" = true; then
     x-service-curl /beep
 fi
-notify-send-stumpwm -m "${MSG}" -cmagenta
-notify-send "${MSG}"
+notify-send -h string:color:magenta "${MSG}"
 xmessage "${MSG}"
 
 # Local Variables:
