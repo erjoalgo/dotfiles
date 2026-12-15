@@ -46,7 +46,8 @@ function notify_send_compat {
   local body="${positional[1]:-}"
   local message="$summary"
   if [ -n "$body" ]; then
-    message="$summary: $body"
+    message="$summary
+$body"
   fi
   local color=""
   if [ "$urgency" = critical ]; then
