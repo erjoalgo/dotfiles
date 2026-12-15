@@ -55,8 +55,7 @@ summary="${positional[0]}"
 body="${positional[1]:-}"
 message="$summary"
 if [ -n "$body" ]; then
-    message="$summary
-$body"
+    message+=$'\n'"$body"
 fi
 if [ "$urgency" = critical ] && [ -z "$color" ]; then
     color=red
