@@ -25,7 +25,11 @@ function ps-tree	{
     done
 }
 
-LINE=$(sudo netstat -tlnp | tr -s ' ' | { grep $PORT || true; })
+LISTENERS=$(sudo netstat -tlnp | tr -s ' ')
+if ! LINE=$(grep $PORT <<< "${LISTENERS}"); then
+    echo "nothing is listening at port ${PORT}" >&2
+    exit 1
+fi
 
 if test -n "${LINE}"; then
     PIDS=$(grep -Po '[0-9]*(?=/)' <<< "${LINE}")
