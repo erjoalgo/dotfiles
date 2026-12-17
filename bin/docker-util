@@ -22,8 +22,10 @@ function docker-select-container {
                               tr -s ' ' | cut -f1 -d ' ')
     OPTIONS=$(echo -e "${PS_OPTIONS}\n${COMPOSE_PS_OPTIONS}")
     if test -n "${REGEXP:-}"; then
-        OPTIONS=$(grep "${REGEXP}" <<< "${OPTIONS}" || true)
-        test -n "${OPTIONS}" || { echo "no container matches ${REGEXP}" >&2; exit 1; }
+        if ! OPTIONS=$(grep "${REGEXP}" <<< "${OPTIONS}"); then
+            echo "no container matches ${REGEXP}" >&2
+            exit 1
+        fi
     fi
     select CONTAINER_NAME in $(sort -u <<< ${OPTIONS}); do
         docker ps -q --filter name="${CONTAINER_NAME}$"
