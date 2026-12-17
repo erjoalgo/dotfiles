@@ -3,6 +3,7 @@
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/sysrq.h>
+#include <linux/version.h>
 
 MODULE_DESCRIPTION("Power on TVs via SysRq");
 MODULE_AUTHOR("Ernesto"); // based on https://snee.la/posts/sysrq/
@@ -17,7 +18,13 @@ MODULE_LICENSE("GPL");
 static int is_sysrq_registered = 0;
 
 
-static void sysrq_handle_power_on_tvs(unsigned char key)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+typedef u8 sysrq_key_t;
+#else
+typedef int sysrq_key_t;
+#endif
+
+static void sysrq_handle_power_on_tvs(sysrq_key_t key)
 {
     // Don't use pr_emerg unless it's an emergency. In our case, drinking
     // coffee is an emergency.
