@@ -49,11 +49,19 @@ function find-iface {
 }
 
 function find-route {
-    ip route get 8.8.8.8 | { grep -Po '(?<=via )[0-9.]+' || true; }
+    ROUTE=$(ip route get 8.8.8.8)
+    if ! grep -Po '(?<=via )[0-9.]+' <<< "${ROUTE}"; then
+        echo "no router in the default route; set REAL_ROUTER" >&2
+        return 1
+    fi
 }
 
 function find-dns {
-    { grep -Po '(?<=^nameserver )[0-9.]+' /etc/resolv.conf || true; } | head -1
+    if ! NAMESERVERS=$(grep -Po '(?<=^nameserver )[0-9.]+' /etc/resolv.conf); then
+        echo "no IPv4 nameserver in /etc/resolv.conf; set DNS" >&2
+        return 1
+    fi
+    head -1 <<< "${NAMESERVERS}"
 }
 
 
@@ -86,11 +94,9 @@ IFACE_ID=$(python3 -c "print (0x$(md5sum <<<$IFACE | cut -f1 -d' ') % 10)")
 PREFIX=10.0.${IFACE_ID}
 # PXE_FILENAME=${PXE_FILENAME:-"pxelinux.0"}
 REAL_ROUTER=${REAL_ROUTER:-$(find-route)}
-test -n "${REAL_ROUTER}" || { echo "no router in the default route; set REAL_ROUTER" >&2; exit 1; }
 IP_ADDR=${PREFIX}.1
 SUBNET_CIDR=24
 DNS=${DNS:-$(find-dns)}
-test -n "${DNS}" || { echo "no IPv4 nameserver in /etc/resolv.conf; set DNS" >&2; exit 1; }
 
 VBOX_CONF=/etc/vbox/networks.conf
 
@@ -122,8 +128,12 @@ if test -z "${STATIC_IP_ADDRESS:-}"; then
        valid_lft forever preferred_lft forever
     sudo ip link set ${IFACE} up
 else
-    IP_ADDR=$(ip a show dev ${IFACE} | { grep -Po '(?<=inet )[0-9.]+' || true; } | head -1)
-    test -n "${IP_ADDR}" || { echo "${IFACE} has no IPv4 address" >&2; exit 1; }
+    ADDRESSES=$(ip a show dev ${IFACE})
+    if ! IP_ADDRS=$(grep -Po '(?<=inet )[0-9.]+' <<< "${ADDRESSES}"); then
+        echo "${IFACE} has no IPv4 address" >&2
+        exit 1
+    fi
+    IP_ADDR=$(head -1 <<< "${IP_ADDRS}")
 fi
 
 
