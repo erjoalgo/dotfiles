@@ -20,8 +20,12 @@ shift $((OPTIND -1))
 
 
 SINKS=$(pactl list sinks | grep -Po '(?<=Name: ).+')
-SAMPLE=$(pactl list samples  | { grep -Po '(?<=Name: ).+' || true; } | head -1)
-test -n "${SAMPLE}" || { echo "no samples loaded (see pactl upload-sample)" >&2; exit 1; }
+SAMPLES=$(pactl list samples)
+if ! SAMPLE_NAMES=$(grep -Po '(?<=Name: ).+' <<< "${SAMPLES}"); then
+    echo "no samples loaded (see pactl upload-sample)" >&2
+    exit 1
+fi
+SAMPLE=$(head -1 <<< "${SAMPLE_NAMES}")
 
 for SINK in ${SINKS}; do
     echo "trying sink: ${SINK}..."
