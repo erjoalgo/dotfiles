@@ -26,8 +26,11 @@ GNAME=$(head -c29  <<< $(uuidgen | tr -d '-'))
 DEBUG=false
 function cleanup {
     for TABLE in iptables ip6tables; do
-        MATCHING_RULES=$(sudo ${TABLE} -L OUTPUT --line-numbers |  \
-                             { grep "${GNAME}" || true; })
+        RULES=$(sudo ${TABLE} -L OUTPUT --line-numbers)
+        if ! MATCHING_RULES=$(grep "${GNAME}" <<< "${RULES}"); then
+            echo "no ${TABLE} rules to remove for ${GNAME}" >&2
+            continue
+        fi
         if test ${DEBUG} = true; then
             echo "${MATCHING_RULES}"
             set -x
