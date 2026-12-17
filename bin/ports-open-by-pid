@@ -5,7 +5,10 @@ set -euo pipefail
 PID=${1} && shift
 
 for CHILD_PID in $(process-children ${PID}); do
-  sudo lsof -Pan -p ${CHILD_PID} -i || true
+  # lsof exits 1 both when the process has no sockets and on errors.
+  if ! sudo lsof -Pan -p ${CHILD_PID} -i; then
+      echo "lsof listed no ports for pid ${CHILD_PID}" >&2
+  fi
 done
 
 # Local Variables:
