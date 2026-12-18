@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Move the files of each DIRECTORY (default: .) into subdirectories named
 after their month, such as 2026-03/, when it holds more than MIN_FILES
-files (default: 1000) from more than MIN_MONTHS months (default: 1).
+files (default: 1000) from at least MIN_MONTHS months (default: 2).
 
 Only regular files directly in a directory are moved; subdirectories
 and symlinks stay where they are. A file is never overwritten: if its
@@ -127,7 +127,7 @@ def fix_dates_from_exif(directory):
         sys.exit(f"exiftool failed to date the files in {directory}")
 
 
-def maybe_split_by_month(directory, min_files=1000, min_months=1, date_source=None):
+def maybe_split_by_month(directory, min_files=1000, min_months=2, date_source=None):
     """Splits directory if it has more than min_files files directly in
     it. Returns whether it had that many: a directory with fewer is
     left alone without a message, for the caller to report or not."""
@@ -152,8 +152,8 @@ def maybe_split_by_month(directory, min_files=1000, min_months=1, date_source=No
 
     months = sorted(set(file_months.values()))
     file_count = len(file_months)
-    if len(months) <= min_months:
-        # With the default of 1, this keeps a rerun with -r from nesting
+    if len(months) < min_months:
+        # With the default of 2, this keeps a rerun with -r from nesting
         # a month directory inside another of the same name.
         warn(f"not splitting {directory}: its {file_count} files span only"
              f" {len(months)} month(s): {' '.join(months)}")
@@ -220,8 +220,8 @@ def main():
                         help="also split every directory below each DIRECTORY")
     parser.add_argument("-n", dest="min_files", type=int, default=1000,
                         help="split only directories with more than this many files")
-    parser.add_argument("-m", dest="min_months", type=int, default=1,
-                        help="split only directories whose files span more than"
+    parser.add_argument("-m", dest="min_months", type=int, default=2,
+                        help="split only directories whose files span at least"
                              " this many months")
     parser.add_argument("-d", dest="date_source", choices=["name", "exif"],
                         help="where a file's month comes from, instead of its"
