@@ -190,16 +190,24 @@ def maybe_split_by_month(directory, min_files=1000, min_months=2, date_source=No
 def split_crowded_directories(top_directory, recursive, min_files, min_months,
                               date_source):
     """Splits top_directory if it has more than min_files files, or with
-    recursive, each directory under it (itself included) that does."""
+    recursive, each directory under it (itself included) that does.
+
+    A directory that can't be read or split, such as one without
+    permission, is reported and skipped, and the rest go on. Returns how
+    many directories were skipped that way."""
     if not os.path.isdir(top_directory):
         sys.exit(f"not a directory: {top_directory}")
     if not recursive:
-        had_enough_files = maybe_split_by_month(top_directory, min_files, min_months,
-                                                date_source)
+        try:
+            had_enough_files = maybe_split_by_month(top_directory, min_files,
+                                                    min_months, date_source)
+        except OSError as error:
+            warn(f"skipping {top_directory}: {error}")
+            return 1
         if not had_enough_files:
             warn(f"not splitting {top_directory}: too few files directly in it"
                  " (see -n; -r checks subdirectories)")
-        return
+        return 0
 
     def fatal(error):
         sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
@@ -208,16 +216,23 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     # read from it, so the month directories a split creates aren't
     # visited. os.walk skips unreadable directories unless told not to.
     found_crowded = False
+    skipped_count = 0
     for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
         # Directories below the limit are skipped without a message:
         # they're most of them, and listing each would bury the splits.
-        had_enough_files = maybe_split_by_month(directory, min_files, min_months,
-                                                date_source)
+        try:
+            had_enough_files = maybe_split_by_month(directory, min_files, min_months,
+                                                    date_source)
+        except OSError as error:
+            warn(f"skipping {directory}: {error}")
+            skipped_count += 1
+            continue
         if had_enough_files:
             found_crowded = True
-    if not found_crowded:
+    if not found_crowded and skipped_count == 0:
         warn(f"not splitting anything under {top_directory}:"
              " no directory has enough files (see -n)")
+    return skipped_count
 
 
 def main():
@@ -246,9 +261,15 @@ def main():
     if args.date_source == "exif" and not shutil.which("exiftool"):
         sys.exit("-d exif needs exiftool: apt-get install libimage-exiftool-perl")
 
+    skipped_count = 0
     for top_directory in args.directories:
-        split_crowded_directories(top_directory, args.recursive, args.min_files,
-                                  args.min_months, args.date_source)
+        skipped_count += split_crowded_directories(
+            top_directory, args.recursive, args.min_files, args.min_months,
+            args.date_source)
+    # The skipped directories were each reported; the exit status says
+    # the run didn't do everything it was asked to.
+    if skipped_count:
+        sys.exit(f"skipped {skipped_count} directories after errors; see above")
 
 if __name__ == "__main__":
     main()
