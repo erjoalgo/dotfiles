@@ -59,11 +59,7 @@ def date_from_name(file_name):
         if not match:
             continue
         date_parts = [int(match.group(field)) for field in DATE_FIELDS]
-        try:
-            name_date = datetime.datetime(*date_parts, tzinfo=timezone)
-        except ValueError as error:
-            date_text = "{:04}-{:02}-{:02} {:02}:{:02}:{:02}".format(*date_parts)
-            raise ValueError(f"'{date_text}' isn't a valid date ({error})") from error
+        name_date = datetime.datetime(*date_parts, tzinfo=timezone)
         # A naive (local) datetime becomes aware in local time here.
         return name_date.astimezone()
     return None
