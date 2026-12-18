@@ -78,8 +78,9 @@ def modification_month(entry):
     return modified.strftime("%Y-%m")
 
 
-def guess_months(directory, use_names=False):
-    """Which month directory each file directly in directory goes to.
+def guess_months(files, use_names=False):
+    """Which month directory each of files (DirEntry objects, from one
+    directory) goes to.
 
     Returns a mapping from file name to month (YYYY-MM): the month of
     the file's modification date or, with use_names (-d name), of the
@@ -88,10 +89,26 @@ def guess_months(directory, use_names=False):
     the previous month. With use_names, also prints how many files got
     their month from their name and how many didn't.
     """
-    file_months = {entry.name: modification_month(entry)
-                   for entry in list_files(directory)}
+    file_months = {entry.name: modification_month(entry) for entry in files}
     if not use_names:
         return file_months
+    named_count = unmatched_count = rejected_count = 0
+    for entry in files:
+        try:
+            name_date = date_from_name(entry.name)
+        except ValueError as error:
+            warn(f"not using the date in {entry.path}: {error}")
+            rejected_count += 1
+            continue
+        if name_date is None:
+            unmatched_count += 1
+            continue
+        file_months[entry.name] = name_date.strftime("%Y-%m")
+        named_count += 1
+    print(f"took the month of {named_count} files from their names;"
+          f" {unmatched_count} names matched no pattern and {rejected_count} had an"
+          " invalid date, so those keep their modification month")
+    return file_months
     named_count = unmatched_count = rejected_count = 0
     for file_name in file_months:
         try:
@@ -132,7 +149,8 @@ def fix_dates_from_exif(directory):
 def split_by_month(directory, min_months=1, date_source=None):
     if date_source == "exif":
         fix_dates_from_exif(directory)
-    file_months = guess_months(directory, use_names=date_source == "name")
+    files = list_files(directory)
+    file_months = guess_months(files, use_names=date_source == "name")
 
     months = sorted(set(file_months.values()))
     file_count = len(file_months)
