@@ -78,10 +78,17 @@ def modification_month(entry):
     return modified.strftime("%Y-%m")
 
 
-def take_months_from_names(directory, file_months):
-    """Replaces the month of each file whose name holds a date with that
-    date's local month, which for a UTC time near midnight on the 1st can
-    be the previous one. Other files keep their modification month."""
+def prefer_months_from_names(directory, modification_months):
+    """For -d name: which month directory each file goes to.
+
+    modification_months maps each file name in directory to the month
+    of its modification date. Returns the same mapping, except that a
+    file whose name holds a date (see NAME_DATE_PATTERNS) gets that
+    date's month instead, in local time: for a UTC time near midnight
+    on the 1st, that can be the previous month. Prints how many files
+    got their month from their name and how many didn't.
+    """
+    file_months = dict(modification_months)
     named_count = unmatched_count = rejected_count = 0
     for file_name in file_months:
         try:
@@ -98,6 +105,7 @@ def take_months_from_names(directory, file_months):
     print(f"took the month of {named_count} files in {directory} from their names;"
           f" {unmatched_count} names matched no pattern and {rejected_count} had an"
           " invalid date, so those keep their modification month")
+    return file_months
 
 
 def fix_dates_from_exif(directory):
@@ -122,7 +130,7 @@ def split_by_month(directory, min_months=1, date_source=None):
     files = list_files(directory)
     file_months = {entry.name: modification_month(entry) for entry in files}
     if date_source == "name":
-        take_months_from_names(directory, file_months)
+        file_months = prefer_months_from_names(directory, file_months)
 
     months = sorted(set(file_months.values()))
     file_count = len(file_months)
