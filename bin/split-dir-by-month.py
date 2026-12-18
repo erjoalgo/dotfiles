@@ -53,12 +53,9 @@ def warn(message):
 
 def list_files(directory):
     """The regular files directly in directory, as DirEntry objects."""
-    try:
-        with os.scandir(directory) as entries:
-            return [entry for entry in entries
-                    if entry.is_file(follow_symlinks=False)]
-    except OSError as error:
-        sys.exit(f"couldn't list the files in {directory}: {error}")
+    with os.scandir(directory) as entries:
+        return [entry for entry in entries
+                if entry.is_file(follow_symlinks=False)]
 
 
 def date_from_name(file_name):
