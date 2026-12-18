@@ -86,6 +86,7 @@ function split-by-month {
     local MIN_MONTHS=${2:-1}
     local FILE_FIELDS FILE_COUNT MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
     local -A MONTHS=()
+    local -A MOVED_COUNTS=()
     # Two NUL-terminated fields per file, month then name, so any file
     # name is safe. Read once and used for both passes.
     mapfile -d '' -t FILE_FIELDS < <(find "${DIRECTORY}" -maxdepth 1 -type f -printf '%TY-%Tm\0%f\0')
@@ -117,7 +118,13 @@ function split-by-month {
             continue
         fi
         mkdir -p "${MONTH_DIRECTORY}"
-        mv -n -v -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
+        mv -n -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
+        MOVED_COUNTS[${MONTH}]=$((${MOVED_COUNTS[${MONTH}]:-0} + 1))
+    done
+
+    # Month keys are YYYY-MM, so word splitting and sort are safe here.
+    for MONTH in $(printf '%s\n' "${!MOVED_COUNTS[@]}" | sort); do
+        echo "  ${MONTH}: ${MOVED_COUNTS[${MONTH}]} files"
     done
 }
 
