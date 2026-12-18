@@ -7,18 +7,20 @@ function usage {
 usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [-d name|exif] [DIRECTORY...]
 
 Move the files of each DIRECTORY (default: .) into subdirectories named
-after their modification month, such as 2026-03/, when it holds more
+after their month, such as 2026-03/, when it holds more
 than MIN_FILES files (default: 1000) from more than MIN_MONTHS months
 (default: 1).
 
   -r  also split every directory below each DIRECTORY
   -n  split only directories with more than this many files
   -m  split only directories whose files span more than this many months
-  -d  first set each file's modification date from when it was taken:
-      name: from the date in its name, for names that match one of
-            NAME_DATE_PATTERNS (in the script)
-      exif: from its EXIF or video metadata (needs exiftool, from the
+  -d  where a file's month comes from, instead of its modification date:
+      name: the date in its name, for names that match one of
+            NAME_DATE_PATTERNS (in the script); files are only moved
+      exif: its EXIF or video metadata, which first becomes its
+            modification date (needs exiftool, from the
             libimage-exiftool-perl package)
+      Files without one keep their modification month.
 
 Only regular files directly in a directory are moved; subdirectories
 and symlinks stay where they are. A file is never overwritten: if its
@@ -121,38 +123,32 @@ function date-from-name {
     return 1
 }
 
-function fix-dates-from-names {
+function take-months-from-names {
     local DIRECTORY=${1}
-    local FILE_NAMES FILE_NAME FILE_DATE
-    local FIXED_COUNT=0 UNMATCHED_COUNT=0 REJECTED_COUNT=0
-    mapfile -d '' -t FILE_NAMES < <(find "${DIRECTORY}" -maxdepth 1 -type f -printf '%f\0')
-    if ! wait $!; then
-        echo "couldn't list the files in ${DIRECTORY}" >&2
-        exit 1
-    fi
-    for FILE_NAME in "${FILE_NAMES[@]}"; do
+    # The caller's month/name pairs, whose months this replaces.
+    local -n FIELDS=${2}
+    local INDEX FILE_NAME FILE_DATE NAME_MONTH
+    local NAMED_COUNT=0 UNMATCHED_COUNT=0 REJECTED_COUNT=0
+    for ((INDEX = 0; INDEX < ${#FIELDS[@]}; INDEX += 2)); do
+        FILE_NAME=${FIELDS[INDEX + 1]}
         if ! FILE_DATE=$(date-from-name "${FILE_NAME}"); then
             UNMATCHED_COUNT=$((UNMATCHED_COUNT + 1))
             continue
         fi
-        # A name that only looks like it holds a date, such as month 13,
-        # is skipped: that file keeps its date.
-        if ! date -d "${FILE_DATE}" > /dev/null; then
-            echo "not dating ${DIRECTORY}/${FILE_NAME}: '${FILE_DATE}' isn't a valid date" >&2
+        # date gives the local month, which for a UTC time near midnight
+        # on the 1st can be the previous one. A name that only looks like
+        # it holds a date, such as month 13, keeps its file's month.
+        if ! NAME_MONTH=$(date -d "${FILE_DATE}" +%Y-%m); then
+            echo "not using the date in ${DIRECTORY}/${FILE_NAME}: '${FILE_DATE}' isn't a valid date" >&2
             REJECTED_COUNT=$((REJECTED_COUNT + 1))
             continue
         fi
-        # With a valid date, a failure is about the file or filesystem,
-        # such as no permission to set times, and would likely repeat for
-        # the rest: stop at the first, after touch's own error.
-        if ! touch -m -d "${FILE_DATE}" -- "${DIRECTORY}/${FILE_NAME}"; then
-            echo "couldn't set the date of ${DIRECTORY}/${FILE_NAME}; stopping before changing any more" >&2
-            exit 1
-        fi
-        FIXED_COUNT=$((FIXED_COUNT + 1))
+        FIELDS[INDEX]=${NAME_MONTH}
+        NAMED_COUNT=$((NAMED_COUNT + 1))
     done
-    echo "dated ${FIXED_COUNT} files in ${DIRECTORY} from their names;" \
-         "${UNMATCHED_COUNT} names matched no pattern, ${REJECTED_COUNT} had an invalid date"
+    echo "took the month of ${NAMED_COUNT} files in ${DIRECTORY} from their names;" \
+         "${UNMATCHED_COUNT} names matched no pattern and ${REJECTED_COUNT} had an invalid date," \
+         "so those keep their modification month"
 }
 
 function fix-dates-from-exif {
@@ -179,9 +175,7 @@ function fix-dates-from-exif {
 function fix-dates {
     local DIRECTORY=${1}
     local DATE_SOURCE=${2}
-    if test "${DATE_SOURCE}" = name; then
-        fix-dates-from-names "${DIRECTORY}"
-    elif test "${DATE_SOURCE}" = exif; then
+    if test "${DATE_SOURCE}" = exif; then
         fix-dates-from-exif "${DIRECTORY}"
     fi
 }
@@ -206,6 +200,7 @@ function is-crowded {
 function split-by-month {
     local DIRECTORY=${1}
     local MIN_MONTHS=${2:-1}
+    local DATE_SOURCE=${3:-}
     local FILE_FIELDS FILE_COUNT MONTH_LIST MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
     local -A MONTHS=()
     local -A MOVED_COUNTS=()
@@ -215,6 +210,9 @@ function split-by-month {
     if ! wait $!; then
         echo "couldn't list the files in ${DIRECTORY}" >&2
         exit 1
+    fi
+    if test "${DATE_SOURCE}" = name; then
+        take-months-from-names "${DIRECTORY}" FILE_FIELDS
     fi
 
     for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
@@ -265,7 +263,7 @@ for TOP_DIRECTORY in "$@"; do
     if test "${RECURSIVE}" = false; then
         if is-crowded "${TOP_DIRECTORY}" "${MIN_FILES}"; then
             fix-dates "${TOP_DIRECTORY}" "${DATE_SOURCE}"
-            split-by-month "${TOP_DIRECTORY}" "${MIN_MONTHS}"
+            split-by-month "${TOP_DIRECTORY}" "${MIN_MONTHS}" "${DATE_SOURCE}"
         else
             echo "not splitting ${TOP_DIRECTORY}: too few files directly in it (see -n; -r checks subdirectories)" >&2
         fi
@@ -281,7 +279,7 @@ for TOP_DIRECTORY in "$@"; do
             if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
                 FOUND_CROWDED=true
                 fix-dates "${DIRECTORY}" "${DATE_SOURCE}"
-                split-by-month "${DIRECTORY}" "${MIN_MONTHS}"
+                split-by-month "${DIRECTORY}" "${MIN_MONTHS}" "${DATE_SOURCE}"
             fi
         done
         if test "${FOUND_CROWDED}" = false; then
