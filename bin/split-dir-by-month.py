@@ -15,7 +15,6 @@ import dataclasses
 import datetime
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -245,9 +244,6 @@ def main():
     args = parser.parse_args()
     # Progress lines stay in order with the warnings on stderr when piped.
     sys.stdout.reconfigure(line_buffering=True)
-
-    if args.date_source == "exif" and not shutil.which("exiftool"):
-        sys.exit("-d exif needs exiftool: apt-get install libimage-exiftool-perl")
 
     skipped_count = 0
     for top_directory in args.directories:
