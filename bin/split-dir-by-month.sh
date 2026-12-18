@@ -99,14 +99,14 @@ function split-by-month {
         MONTH=${FILE_FIELDS[INDEX]}
         MONTHS[${MONTH}]=1
     done
+    FILE_COUNT=$((${#FILE_FIELDS[@]} / 2))
     if test "${#MONTHS[@]}" -le "${MIN_MONTHS}"; then
         # With the default of 1, this keeps a rerun with -r from nesting
         # a month directory inside another of the same name.
-        echo "not splitting ${DIRECTORY}: its files span only ${#MONTHS[@]} month(s)" >&2
+        echo "not splitting ${DIRECTORY}: its ${FILE_COUNT} files span only ${#MONTHS[@]} month(s)" >&2
         return
     fi
 
-    FILE_COUNT=$((${#FILE_FIELDS[@]} / 2))
     echo "splitting ${DIRECTORY}: ${FILE_COUNT} files from ${#MONTHS[@]} months"
     for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
         MONTH=${FILE_FIELDS[INDEX]}
