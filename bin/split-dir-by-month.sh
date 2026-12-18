@@ -22,7 +22,7 @@ EOF
 }
 
 RECURSIVE=false
-MIN_FILES=1000
+MIN_FILES=
 
 while getopts "hrn:" OPT; do
     case ${OPT} in
@@ -44,7 +44,7 @@ while getopts "hrn:" OPT; do
 done
 shift $((OPTIND -1))
 
-if ! [[ "${MIN_FILES}" =~ ^[0-9]+$ ]]; then
+if test -n "${MIN_FILES}" && ! [[ "${MIN_FILES}" =~ ^[0-9]+$ ]]; then
     echo "-n takes a number of files, not '${MIN_FILES}'" >&2
     exit 1
 fi
@@ -80,23 +80,29 @@ function split-by-month {
         done
 }
 
-function split-if-crowded {
+function is-crowded {
     local DIRECTORY=${1}
-    local FILE_COUNT MONTH_COUNT
-    FILE_COUNT=$(count-files "${DIRECTORY}")
-    if test "${FILE_COUNT}" -le "${MIN_FILES}"; then
-        # Most directories are below the limit; listing each would drown
-        # out the ones that get split.
-        return
+    local MIN_FILES=${2:-1000}
+    local FILE_COUNT
+    # set -e doesn't apply in a function called as an if condition.
+    if ! FILE_COUNT=$(count-files "${DIRECTORY}"); then
+        echo "couldn't count the files in ${DIRECTORY}" >&2
+        exit 1
     fi
+    test "${FILE_COUNT}" -gt "${MIN_FILES}"
+}
+
+function split-unless-one-month {
+    local DIRECTORY=${1}
+    local MONTH_COUNT
     MONTH_COUNT=$(count-months "${DIRECTORY}")
     if test "${MONTH_COUNT}" -le 1; then
         # Splitting would move everything into one subdirectory, and a
         # rerun with -r would then nest it again inside that one.
-        echo "not splitting ${DIRECTORY}: its ${FILE_COUNT} files are all from one month" >&2
+        echo "not splitting ${DIRECTORY}: its files are all from one month" >&2
         return
     fi
-    echo "splitting ${DIRECTORY}: ${FILE_COUNT} files from ${MONTH_COUNT} months"
+    echo "splitting ${DIRECTORY}: files from ${MONTH_COUNT} months"
     split-by-month "${DIRECTORY}"
 }
 
@@ -106,7 +112,9 @@ for TOP_DIRECTORY in "$@"; do
         exit 1
     fi
     if test "${RECURSIVE}" = false; then
-        split-if-crowded "${TOP_DIRECTORY}"
+        if is-crowded "${TOP_DIRECTORY}" "${MIN_FILES}"; then
+            split-unless-one-month "${TOP_DIRECTORY}"
+        fi
         continue
     fi
     # Listed up front, so the month directories created along the way
@@ -117,7 +125,11 @@ for TOP_DIRECTORY in "$@"; do
         exit 1
     fi
     for DIRECTORY in "${DIRECTORIES[@]}"; do
-        split-if-crowded "${DIRECTORY}"
+        # Directories below the limit are skipped without a message:
+        # they're most of them, and listing each would bury the splits.
+        if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
+            split-unless-one-month "${DIRECTORY}"
+        fi
     done
 done
 
