@@ -51,10 +51,6 @@ def list_files(directory):
         sys.exit(f"couldn't list the files in {directory}: {error}")
 
 
-def is_crowded(directory, min_files=1000):
-    return len(list_files(directory)) > min_files
-
-
 def date_from_name(file_name):
     """The date in file_name as an aware datetime, None if no pattern
     matches. Raises ValueError for an impossible date, such as month 13."""
@@ -150,10 +146,17 @@ def fix_dates_from_exif(directory):
         sys.exit(f"exiftool failed to date the files in {directory}")
 
 
-def split_by_month(directory, min_months=1, date_source=None):
-    if date_source == "exif":
-        fix_dates_from_exif(directory)
+def maybe_split_by_month(directory, min_files=1000, min_months=1, date_source=None):
+    """Splits directory if it has more than min_files files directly in
+    it. Returns whether it had that many: a directory with fewer is
+    left alone without a message, for the caller to report or not."""
     files = list_files(directory)
+    if len(files) <= min_files:
+        return False
+    if date_source == "exif":
+        # Each file's modification date is read only after this, since
+        # DirEntry.stat isn't cached until it's first called.
+        fix_dates_from_exif(directory)
     file_months = guess_months(files, use_names=date_source == "name")
 
     months = sorted(set(file_months.values()))
@@ -163,7 +166,7 @@ def split_by_month(directory, min_months=1, date_source=None):
         # a month directory inside another of the same name.
         warn(f"not splitting {directory}: its {file_count} files span only"
              f" {len(months)} month(s): {' '.join(months)}")
-        return
+        return True
 
     print(f"splitting {directory}: {file_count} files from {len(months)} months")
     moved_counts = {}
@@ -179,10 +182,11 @@ def split_by_month(directory, min_months=1, date_source=None):
 
     if not moved_counts:
         warn(f"nothing moved in {directory}")
-        return
+        return True
     print(f"moved into month directories of {directory}/:")
     for month in sorted(moved_counts):
         print(f"  {month}: {moved_counts[month]} files")
+    return True
 
 
 def fatal(error):
@@ -196,9 +200,9 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     if not os.path.isdir(top_directory):
         sys.exit(f"not a directory: {top_directory}")
     if not recursive:
-        if is_crowded(top_directory, min_files):
-            split_by_month(top_directory, min_months, date_source)
-        else:
+        had_enough_files = maybe_split_by_month(top_directory, min_files, min_months,
+                                                date_source)
+        if not had_enough_files:
             warn(f"not splitting {top_directory}: too few files directly in it"
                  " (see -n; -r checks subdirectories)")
         return
@@ -209,9 +213,10 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
         # Directories below the limit are skipped without a message:
         # they're most of them, and listing each would bury the splits.
-        if is_crowded(directory, min_files):
+        had_enough_files = maybe_split_by_month(directory, min_files, min_months,
+                                                date_source)
+        if had_enough_files:
             found_crowded = True
-            split_by_month(directory, min_months, date_source)
     if not found_crowded:
         warn(f"not splitting anything under {top_directory}:"
              " no directory has enough files (see -n)")
