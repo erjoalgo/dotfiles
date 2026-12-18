@@ -91,11 +91,10 @@ def guess_month(entry, use_names=False):
     if use_names:
         try:
             name_date = date_from_name(entry.name)
+            if name_date is not None:
+                return name_date.strftime("%Y-%m"), "name"
         except ValueError as error:
             warn(f"not using the date in {entry.path}: {error}")
-            name_date = None
-        if name_date is not None:
-            return name_date.strftime("%Y-%m"), "name"
     return modification_month(entry), "modification date"
     named_count = unmatched_count = rejected_count = 0
     for file_name in file_months:
