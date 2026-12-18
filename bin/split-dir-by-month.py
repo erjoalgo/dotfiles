@@ -96,23 +96,6 @@ def guess_month(entry, use_names=False):
         except ValueError as error:
             warn(f"not using the date in {entry.path}: {error}")
     return modification_month(entry), "modification date"
-    named_count = unmatched_count = rejected_count = 0
-    for file_name in file_months:
-        try:
-            name_date = date_from_name(file_name)
-        except ValueError as error:
-            warn(f"not using the date in {directory}/{file_name}: {error}")
-            rejected_count += 1
-            continue
-        if name_date is None:
-            unmatched_count += 1
-            continue
-        file_months[file_name] = name_date.strftime("%Y-%m")
-        named_count += 1
-    print(f"took the month of {named_count} files in {directory} from their names;"
-          f" {unmatched_count} names matched no pattern and {rejected_count} had an"
-          " invalid date, so those keep their modification month")
-    return file_months
 
 
 def fix_dates_from_exif(directory):
