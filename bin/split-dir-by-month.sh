@@ -116,7 +116,7 @@ function split-by-month {
             continue
         fi
         mkdir -p "${MONTH_DIRECTORY}"
-        mv -n -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
+        mv -n -v -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
     done
 }
 
