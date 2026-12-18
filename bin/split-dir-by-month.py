@@ -191,10 +191,11 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     # read from it, so the month directories a split creates aren't
     # visited. os.walk skips unreadable directories silently unless
     # given an onerror, which here reports and counts them.
-    directories = (
-        (directory for directory, _, _ in
-         os.walk(top_directory, topdown=False, onerror=skip_unreadable))
-        if recursive else [top_directory])
+    if recursive:
+        directories = (directory for directory, _, _ in
+                       os.walk(top_directory, topdown=False, onerror=skip_unreadable))
+    else:
+        directories = [top_directory]
     for directory in directories:
         # Directories below the limit are skipped without a message:
         # under -r they're most of them, and listing each would bury
