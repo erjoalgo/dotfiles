@@ -84,7 +84,7 @@ function is-crowded {
 function split-by-month {
     local DIRECTORY=${1}
     local MIN_MONTHS=${2:-1}
-    local FILE_FIELDS FILE_COUNT MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
+    local FILE_FIELDS FILE_COUNT MONTH_LIST MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
     local -A MONTHS=()
     local -A MOVED_COUNTS=()
     # Two NUL-terminated fields per file, month then name, so any file
@@ -99,14 +99,16 @@ function split-by-month {
         MONTH=${FILE_FIELDS[INDEX]}
         MONTHS[${MONTH}]=1
     done
+    FILE_COUNT=$((${#FILE_FIELDS[@]} / 2))
     if test "${#MONTHS[@]}" -le "${MIN_MONTHS}"; then
         # With the default of 1, this keeps a rerun with -r from nesting
         # a month directory inside another of the same name.
-        echo "not splitting ${DIRECTORY}: its files span only ${#MONTHS[@]} month(s)" >&2
+        # Month keys are YYYY-MM, so word splitting and sort are safe here.
+        MONTH_LIST=$(printf '%s\n' "${!MONTHS[@]}" | sort | tr '\n' ' ')
+        echo "not splitting ${DIRECTORY}: its ${FILE_COUNT} files span only ${#MONTHS[@]} month(s): ${MONTH_LIST% }" >&2
         return
     fi
 
-    FILE_COUNT=$((${#FILE_FIELDS[@]} / 2))
     echo "splitting ${DIRECTORY}: ${FILE_COUNT} files from ${#MONTHS[@]} months"
     for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
         MONTH=${FILE_FIELDS[INDEX]}
