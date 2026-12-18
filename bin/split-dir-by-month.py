@@ -11,6 +11,7 @@ stay where they are.
 """
 
 import argparse
+import dataclasses
 import datetime
 import os
 import re
@@ -18,20 +19,29 @@ import shutil
 import subprocess
 import sys
 
-# Dates in file names that -d name recognizes: the timezone of the time
-# in the name (None for local time), and a regex with the named groups
-# year, month, day, hour, minute and second. Add an entry to recognize
+@dataclasses.dataclass(frozen=True)
+class NameDatePattern:
+    """A naming scheme whose names hold the date a file was made."""
+    # Matches the name from its start, with the named groups year, month,
+    # day, hour, minute and second.
+    regex: str
+    # The timezone of the time in the name; None for local time.
+    timezone: datetime.tzinfo | None = None
+
+
+# Dates in file names that -d name recognizes. Add an entry to recognize
 # another naming scheme; the first one that matches wins.
 NAME_DATE_PATTERNS = [
     # Pixel camera: PXL_20240302_230536230.jpg, PXL_..._2.MP.jpg
-    (datetime.timezone.utc,
-     r"^PXL_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})"
-     r"_(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})"),
+    NameDatePattern(
+        regex=r"^PXL_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})"
+              r"_(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})",
+        timezone=datetime.timezone.utc),
     # Android camera apps: IMG_20240302_230536.jpg, VID_20240302_230536.mp4,
     # IMG_20240302_230536_123.jpg
-    (None,
-     r"^(?:IMG|VID)_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})"
-     r"_(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})"),
+    NameDatePattern(
+        regex=r"^(?:IMG|VID)_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})"
+              r"_(?P<hour>\d{2})(?P<minute>\d{2})(?P<second>\d{2})"),
 ]
 
 DATE_FIELDS = ("year", "month", "day", "hour", "minute", "second")
@@ -54,12 +64,12 @@ def list_files(directory):
 def date_from_name(file_name):
     """The date in file_name as an aware datetime, None if no pattern
     matches. Raises ValueError for an impossible date, such as month 13."""
-    for timezone, regex in NAME_DATE_PATTERNS:
-        match = re.match(regex, file_name)
+    for pattern in NAME_DATE_PATTERNS:
+        match = re.match(pattern.regex, file_name)
         if not match:
             continue
         date_parts = [int(match.group(field)) for field in DATE_FIELDS]
-        name_date = datetime.datetime(*date_parts, tzinfo=timezone)
+        name_date = datetime.datetime(*date_parts, tzinfo=pattern.timezone)
         # A naive (local) datetime becomes aware in local time here.
         return name_date.astimezone()
     return None
