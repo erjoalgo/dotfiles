@@ -4,7 +4,7 @@ set -euo pipefail
 
 function usage {
     cat <<EOF
-usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [DIRECTORY...]
+usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [-d name|exif] [DIRECTORY...]
 
 Move the files of each DIRECTORY (default: .) into subdirectories named
 after their modification month, such as 2026-03/, when it holds more
@@ -14,6 +14,11 @@ than MIN_FILES files (default: 1000) from more than MIN_MONTHS months
   -r  also split every directory below each DIRECTORY
   -n  split only directories with more than this many files
   -m  split only directories whose files span more than this many months
+  -d  first set each file's modification date from when it was taken:
+      name: from the date in its name, for names that match one of
+            NAME_DATE_PATTERNS (in the script)
+      exif: from its EXIF or video metadata (needs exiftool, from the
+            libimage-exiftool-perl package)
 
 Only regular files directly in a directory are moved; subdirectories
 and symlinks stay where they are. A file is never overwritten: if its
@@ -26,8 +31,9 @@ EOF
 RECURSIVE=false
 MIN_FILES=
 MIN_MONTHS=
+DATE_SOURCE=
 
-while getopts "hrn:m:" OPT; do
+while getopts "hrn:m:d:" OPT; do
     case ${OPT} in
     r)
         RECURSIVE=true
@@ -37,6 +43,9 @@ while getopts "hrn:m:" OPT; do
         ;;
     m)
         MIN_MONTHS=${OPTARG}
+        ;;
+    d)
+        DATE_SOURCE=${OPTARG}
         ;;
     h)
         usage
@@ -60,9 +69,115 @@ if test -n "${MIN_MONTHS}" && ! [[ "${MIN_MONTHS}" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
+case "${DATE_SOURCE}" in
+    ""|name)
+        ;;
+    exif)
+        if ! command -v exiftool > /dev/null; then
+            echo "-d exif needs exiftool: apt-get install libimage-exiftool-perl" >&2
+            exit 1
+        fi
+        ;;
+    *)
+        echo "-d takes 'name' or 'exif', not '${DATE_SOURCE}'" >&2
+        exit 1
+        ;;
+esac
+
 if test $# -eq 0; then
     set -- .
 fi
+
+# Dates in file names that -d name recognizes. Each entry is the
+# timezone of the time in the name (local, UTC, ...), a space, then an
+# extended regex whose first six groups are the year, month, day, hour,
+# minute and second. Add an entry to recognize another naming scheme;
+# the first one that matches wins.
+NAME_DATE_PATTERNS=(
+    # Pixel camera, in UTC: PXL_20240302_230536230.jpg, PXL_..._2.MP.jpg
+    'UTC ^PXL_([0-9]{4})([0-9]{2})([0-9]{2})_([0-9]{2})([0-9]{2})([0-9]{2})'
+    # Android camera apps, in local time: IMG_20240302_230536.jpg,
+    # VID_20240302_230536.mp4, IMG_20240302_230536_123.jpg
+    'local ^IMG_([0-9]{4})([0-9]{2})([0-9]{2})_([0-9]{2})([0-9]{2})([0-9]{2})'
+    'local ^VID_([0-9]{4})([0-9]{2})([0-9]{2})_([0-9]{2})([0-9]{2})([0-9]{2})'
+)
+
+function date-from-name {
+    local FILE_NAME=${1}
+    local PATTERN_ENTRY TIMEZONE REGEX DATE_TEXT
+    for PATTERN_ENTRY in "${NAME_DATE_PATTERNS[@]}"; do
+        TIMEZONE=${PATTERN_ENTRY%% *}
+        REGEX=${PATTERN_ENTRY#* }
+        if [[ "${FILE_NAME}" =~ ${REGEX} ]]; then
+            DATE_TEXT="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}"
+            DATE_TEXT+=" ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}"
+            if test "${TIMEZONE}" != local; then
+                DATE_TEXT+=" ${TIMEZONE}"
+            fi
+            echo "${DATE_TEXT}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+function fix-dates-from-names {
+    local DIRECTORY=${1}
+    local FILE_NAMES FILE_NAME FILE_DATE
+    local FIXED_COUNT=0 UNMATCHED_COUNT=0 REJECTED_COUNT=0
+    mapfile -d '' -t FILE_NAMES < <(find "${DIRECTORY}" -maxdepth 1 -type f -printf '%f\0')
+    if ! wait $!; then
+        echo "couldn't list the files in ${DIRECTORY}" >&2
+        exit 1
+    fi
+    for FILE_NAME in "${FILE_NAMES[@]}"; do
+        if ! FILE_DATE=$(date-from-name "${FILE_NAME}"); then
+            UNMATCHED_COUNT=$((UNMATCHED_COUNT + 1))
+            continue
+        fi
+        # touch rejects an impossible date such as month 13, from a name
+        # that only looks like it holds one; that file keeps its date.
+        if ! touch -m -d "${FILE_DATE}" -- "${DIRECTORY}/${FILE_NAME}"; then
+            echo "not dating ${DIRECTORY}/${FILE_NAME}: '${FILE_DATE}' isn't a valid date" >&2
+            REJECTED_COUNT=$((REJECTED_COUNT + 1))
+            continue
+        fi
+        FIXED_COUNT=$((FIXED_COUNT + 1))
+    done
+    echo "dated ${FIXED_COUNT} files in ${DIRECTORY} from their names;" \
+         "${UNMATCHED_COUNT} names matched no pattern, ${REJECTED_COUNT} had an invalid date"
+}
+
+function fix-dates-from-exif {
+    local DIRECTORY=${1}
+    local EXIFTOOL_STATUS=0
+    echo "dating files in ${DIRECTORY} from their metadata:"
+    # DateTimeOriginal is when a photo was taken, so it wins over
+    # CreateDate, which videos have instead. Video times are in UTC.
+    # Files with neither fail the -if and keep their date; exiftool's
+    # summary counts them. A directory holds no subdirectory's files
+    # here: exiftool only recurses with -r.
+    exiftool -m -api QuickTimeUTC -if '$DateTimeOriginal or $CreateDate' \
+             '-FileModifyDate<CreateDate' '-FileModifyDate<DateTimeOriginal' \
+             "${DIRECTORY}" || EXIFTOOL_STATUS=$?
+    # exiftool exits 2 when every file failed the -if: no file has a date.
+    if test "${EXIFTOOL_STATUS}" -eq 2; then
+        echo "no file in ${DIRECTORY} has a date in its metadata; dates unchanged" >&2
+    elif test "${EXIFTOOL_STATUS}" -ne 0; then
+        echo "exiftool failed to date the files in ${DIRECTORY}" >&2
+        exit 1
+    fi
+}
+
+function fix-dates {
+    local DIRECTORY=${1}
+    local DATE_SOURCE=${2}
+    if test "${DATE_SOURCE}" = name; then
+        fix-dates-from-names "${DIRECTORY}"
+    elif test "${DATE_SOURCE}" = exif; then
+        fix-dates-from-exif "${DIRECTORY}"
+    fi
+}
 
 function count-files {
     local DIRECTORY=${1}
@@ -142,6 +257,7 @@ for TOP_DIRECTORY in "$@"; do
     fi
     if test "${RECURSIVE}" = false; then
         if is-crowded "${TOP_DIRECTORY}" "${MIN_FILES}"; then
+            fix-dates "${TOP_DIRECTORY}" "${DATE_SOURCE}"
             split-by-month "${TOP_DIRECTORY}" "${MIN_MONTHS}"
         else
             echo "not splitting ${TOP_DIRECTORY}: too few files directly in it (see -n; -r checks subdirectories)" >&2
@@ -157,6 +273,7 @@ for TOP_DIRECTORY in "$@"; do
             # they're most of them, and listing each would bury the splits.
             if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
                 FOUND_CROWDED=true
+                fix-dates "${DIRECTORY}" "${DATE_SOURCE}"
                 split-by-month "${DIRECTORY}" "${MIN_MONTHS}"
             fi
         done
