@@ -180,10 +180,6 @@ def maybe_split_by_month(directory, min_files=1000, min_months=2, date_source=No
     return True
 
 
-def fatal(error):
-    sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
-
-
 def split_crowded_directories(top_directory, recursive, min_files, min_months,
                               date_source):
     """Splits top_directory if it has more than min_files files, or with
@@ -197,6 +193,10 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
             warn(f"not splitting {top_directory}: too few files directly in it"
                  " (see -n; -r checks subdirectories)")
         return
+
+    def fatal(error):
+        sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
+
     # Bottom-up, a directory comes after the subdirectories os.walk
     # read from it, so the month directories a split creates aren't
     # visited. os.walk skips unreadable directories unless told not to.
