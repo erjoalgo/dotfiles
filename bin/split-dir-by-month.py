@@ -78,17 +78,20 @@ def modification_month(entry):
     return modified.strftime("%Y-%m")
 
 
-def prefer_months_from_names(directory, modification_months):
-    """For -d name: which month directory each file goes to.
+def guess_months(directory, use_names=False):
+    """Which month directory each file directly in directory goes to.
 
-    modification_months maps each file name in directory to the month
-    of its modification date. Returns the same mapping, except that a
-    file whose name holds a date (see NAME_DATE_PATTERNS) gets that
-    date's month instead, in local time: for a UTC time near midnight
-    on the 1st, that can be the previous month. Prints how many files
-    got their month from their name and how many didn't.
+    Returns a mapping from file name to month (YYYY-MM): the month of
+    the file's modification date or, with use_names (-d name), of the
+    date in its name where it holds one (see NAME_DATE_PATTERNS), in
+    local time: for a UTC time near midnight on the 1st, that can be
+    the previous month. With use_names, also prints how many files got
+    their month from their name and how many didn't.
     """
-    file_months = dict(modification_months)
+    file_months = {entry.name: modification_month(entry)
+                   for entry in list_files(directory)}
+    if not use_names:
+        return file_months
     named_count = unmatched_count = rejected_count = 0
     for file_name in file_months:
         try:
@@ -129,10 +132,7 @@ def fix_dates_from_exif(directory):
 def split_by_month(directory, min_months=1, date_source=None):
     if date_source == "exif":
         fix_dates_from_exif(directory)
-    files = list_files(directory)
-    file_months = {entry.name: modification_month(entry) for entry in files}
-    if date_source == "name":
-        file_months = prefer_months_from_names(directory, file_months)
+    file_months = guess_months(directory, use_names=date_source == "name")
 
     months = sorted(set(file_months.values()))
     file_count = len(file_months)
