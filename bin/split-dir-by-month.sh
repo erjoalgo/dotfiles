@@ -117,20 +117,16 @@ for TOP_DIRECTORY in "$@"; do
         fi
         continue
     fi
-    # Listed up front, so the month directories created along the way
-    # aren't visited.
-    mapfile -d '' -t DIRECTORIES < <(find "${TOP_DIRECTORY}" -type d -print0)
-    if ! wait $!; then
-        echo "couldn't list every directory under ${TOP_DIRECTORY}" >&2
-        exit 1
-    fi
-    for DIRECTORY in "${DIRECTORIES[@]}"; do
-        # Directories below the limit are skipped without a message:
-        # they're most of them, and listing each would bury the splits.
-        if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
-            split-unless-one-month "${DIRECTORY}"
-        fi
-    done
+    # -depth visits a directory after the subdirectories find read from
+    # it, so the month directories a split creates aren't visited.
+    find "${TOP_DIRECTORY}" -depth -type d -print0 |
+        while IFS= read -r -d '' DIRECTORY; do
+            # Directories below the limit are skipped without a message:
+            # they're most of them, and listing each would bury the splits.
+            if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
+                split-unless-one-month "${DIRECTORY}"
+            fi
+        done
 done
 
 # Local Variables:
