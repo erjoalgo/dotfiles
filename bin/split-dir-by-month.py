@@ -70,41 +70,26 @@ def modification_month(entry):
     return modified.strftime("%Y-%m")
 
 
-def guess_months(files, use_names=False):
-    """Which month directory each of files (DirEntry objects, from one
-    directory) goes to.
+def guess_month(entry, use_names=False):
+    """Which month directory the file entry (a DirEntry) goes to, and
+    where that month came from: "name" or "modification date".
 
-    Returns a mapping from file name to month (YYYY-MM): the month of
-    the file's modification date or, with use_names (-d name), of the
-    date in its name where it holds one (see NAME_DATE_PATTERNS), in
-    local time: for a UTC time near midnight on the 1st, that can be
-    the previous month. With use_names, also prints how many files got
-    their month from their name and how many didn't.
+    The month (YYYY-MM) is that of the file's modification date or, with
+    use_names (-d name), of the date in its name where it holds one (see
+    NAME_DATE_PATTERNS), in local time: for a UTC time near midnight on
+    the 1st, that can be the previous month. The modification date is
+    only read when the name gives no month, which saves a stat per file
+    on a slow network mount.
     """
-    if not use_names:
-        return {entry.name: modification_month(entry) for entry in files}
-    file_months = {}
-    named_count = unmatched_count = rejected_count = 0
-    # The modification date is only read for files whose name gives no
-    # month, which saves a stat per file on a slow network mount.
-    for entry in files:
+    if use_names:
         try:
             name_date = date_from_name(entry.name)
         except ValueError as error:
             warn(f"not using the date in {entry.path}: {error}")
-            rejected_count += 1
-            file_months[entry.name] = modification_month(entry)
-            continue
-        if name_date is None:
-            unmatched_count += 1
-            file_months[entry.name] = modification_month(entry)
-            continue
-        file_months[entry.name] = name_date.strftime("%Y-%m")
-        named_count += 1
-    print(f"took the month of {named_count} files from their names;"
-          f" {unmatched_count} names matched no pattern and {rejected_count} had an"
-          " invalid date, so those keep their modification month")
-    return file_months
+            name_date = None
+        if name_date is not None:
+            return name_date.strftime("%Y-%m"), "name"
+    return modification_month(entry), "modification date"
     named_count = unmatched_count = rejected_count = 0
     for file_name in file_months:
         try:
@@ -153,7 +138,17 @@ def maybe_split_by_month(directory, min_files=1000, min_months=1, date_source=No
         # Each file's modification date is read only after this, since
         # DirEntry.stat isn't cached until it's first called.
         fix_dates_from_exif(directory)
-    file_months = guess_months(files, use_names=date_source == "name")
+    use_names = date_source == "name"
+    file_months = {}
+    named_count = 0
+    for entry in files:
+        month, month_source = guess_month(entry, use_names)
+        file_months[entry.name] = month
+        if month_source == "name":
+            named_count += 1
+    if use_names:
+        print(f"took the month of {named_count} files from their names; the other"
+              f" {len(files) - named_count} keep their modification month")
 
     months = sorted(set(file_months.values()))
     file_count = len(file_months)
