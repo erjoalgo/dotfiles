@@ -4,14 +4,16 @@ set -euo pipefail
 
 function usage {
     cat <<EOF
-usage: $(basename "$0") [-r] [-n MIN_FILES] [DIRECTORY...]
+usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [DIRECTORY...]
 
 Move the files of each DIRECTORY (default: .) into subdirectories named
 after their modification month, such as 2026-03/, when it holds more
-than MIN_FILES files (default: 1000).
+than MIN_FILES files (default: 1000) from more than MIN_MONTHS months
+(default: 1).
 
   -r  also split every directory below each DIRECTORY
   -n  split only directories with more than this many files
+  -m  split only directories whose files span more than this many months
 
 Only regular files directly in a directory are moved; subdirectories
 and symlinks stay where they are. A file is never overwritten: if its
@@ -23,14 +25,18 @@ EOF
 
 RECURSIVE=false
 MIN_FILES=
+MIN_MONTHS=
 
-while getopts "hrn:" OPT; do
+while getopts "hrn:m:" OPT; do
     case ${OPT} in
     r)
         RECURSIVE=true
         ;;
     n)
         MIN_FILES=${OPTARG}
+        ;;
+    m)
+        MIN_MONTHS=${OPTARG}
         ;;
     h)
         usage
@@ -49,6 +55,11 @@ if test -n "${MIN_FILES}" && ! [[ "${MIN_FILES}" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
+if test -n "${MIN_MONTHS}" && ! [[ "${MIN_MONTHS}" =~ ^[0-9]+$ ]]; then
+    echo "-m takes a number of months, not '${MIN_MONTHS}'" >&2
+    exit 1
+fi
+
 if test $# -eq 0; then
     set -- .
 fi
@@ -56,28 +67,6 @@ fi
 function count-files {
     local DIRECTORY=${1}
     find "${DIRECTORY}" -maxdepth 1 -type f -printf '.' | wc -c
-}
-
-function count-months {
-    local DIRECTORY=${1}
-    find "${DIRECTORY}" -maxdepth 1 -type f -printf '%TY-%Tm\n' | sort -u | wc -l
-}
-
-function split-by-month {
-    local DIRECTORY=${1}
-    local MONTH FILE_NAME MONTH_DIRECTORY DESTINATION
-    # Two NUL-terminated fields per file, so any file name is safe.
-    find "${DIRECTORY}" -maxdepth 1 -type f -printf '%TY-%Tm\0%f\0' |
-        while IFS= read -r -d '' MONTH && IFS= read -r -d '' FILE_NAME; do
-            MONTH_DIRECTORY="${DIRECTORY}/${MONTH}"
-            DESTINATION="${MONTH_DIRECTORY}/${FILE_NAME}"
-            if test -e "${DESTINATION}"; then
-                echo "not moving ${DIRECTORY}/${FILE_NAME}: ${DESTINATION} exists" >&2
-                continue
-            fi
-            mkdir -p "${MONTH_DIRECTORY}"
-            mv -n -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
-        done
 }
 
 function is-crowded {
@@ -92,18 +81,43 @@ function is-crowded {
     test "${FILE_COUNT}" -gt "${MIN_FILES}"
 }
 
-function split-unless-one-month {
+function split-by-month {
     local DIRECTORY=${1}
-    local MONTH_COUNT
-    MONTH_COUNT=$(count-months "${DIRECTORY}")
-    if test "${MONTH_COUNT}" -le 1; then
-        # Splitting would move everything into one subdirectory, and a
-        # rerun with -r would then nest it again inside that one.
-        echo "not splitting ${DIRECTORY}: its files are all from one month" >&2
+    local MIN_MONTHS=${2:-1}
+    local FILE_FIELDS MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
+    local -A MONTHS=()
+    # Two NUL-terminated fields per file, month then name, so any file
+    # name is safe. Read once and used for both passes.
+    mapfile -d '' -t FILE_FIELDS < <(find "${DIRECTORY}" -maxdepth 1 -type f -printf '%TY-%Tm\0%f\0')
+    if ! wait $!; then
+        echo "couldn't list the files in ${DIRECTORY}" >&2
+        exit 1
+    fi
+
+    for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
+        MONTH=${FILE_FIELDS[INDEX]}
+        MONTHS[${MONTH}]=1
+    done
+    if test "${#MONTHS[@]}" -le "${MIN_MONTHS}"; then
+        # With the default of 1, this keeps a rerun with -r from nesting
+        # a month directory inside another of the same name.
+        echo "not splitting ${DIRECTORY}: its files span only ${#MONTHS[@]} month(s)" >&2
         return
     fi
-    echo "splitting ${DIRECTORY}: files from ${MONTH_COUNT} months"
-    split-by-month "${DIRECTORY}"
+
+    echo "splitting ${DIRECTORY}: files from ${#MONTHS[@]} months"
+    for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
+        MONTH=${FILE_FIELDS[INDEX]}
+        FILE_NAME=${FILE_FIELDS[INDEX + 1]}
+        MONTH_DIRECTORY="${DIRECTORY}/${MONTH}"
+        DESTINATION="${MONTH_DIRECTORY}/${FILE_NAME}"
+        if test -e "${DESTINATION}"; then
+            echo "not moving ${DIRECTORY}/${FILE_NAME}: ${DESTINATION} exists" >&2
+            continue
+        fi
+        mkdir -p "${MONTH_DIRECTORY}"
+        mv -n -- "${DIRECTORY}/${FILE_NAME}" "${MONTH_DIRECTORY}/"
+    done
 }
 
 for TOP_DIRECTORY in "$@"; do
@@ -113,7 +127,7 @@ for TOP_DIRECTORY in "$@"; do
     fi
     if test "${RECURSIVE}" = false; then
         if is-crowded "${TOP_DIRECTORY}" "${MIN_FILES}"; then
-            split-unless-one-month "${TOP_DIRECTORY}"
+            split-by-month "${TOP_DIRECTORY}" "${MIN_MONTHS}"
         fi
         continue
     fi
@@ -124,7 +138,7 @@ for TOP_DIRECTORY in "$@"; do
             # Directories below the limit are skipped without a message:
             # they're most of them, and listing each would bury the splits.
             if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
-                split-unless-one-month "${DIRECTORY}"
+                split-by-month "${DIRECTORY}" "${MIN_MONTHS}"
             fi
         done
 done
