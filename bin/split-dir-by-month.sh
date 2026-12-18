@@ -148,14 +148,20 @@ for TOP_DIRECTORY in "$@"; do
     fi
     # -depth visits a directory after the subdirectories find read from
     # it, so the month directories a split creates aren't visited.
-    find "${TOP_DIRECTORY}" -depth -type d -print0 |
+    find "${TOP_DIRECTORY}" -depth -type d -print0 | {
+        FOUND_CROWDED=false
         while IFS= read -r -d '' DIRECTORY; do
             # Directories below the limit are skipped without a message:
             # they're most of them, and listing each would bury the splits.
             if is-crowded "${DIRECTORY}" "${MIN_FILES}"; then
+                FOUND_CROWDED=true
                 split-by-month "${DIRECTORY}" "${MIN_MONTHS}"
             fi
         done
+        if test "${FOUND_CROWDED}" = false; then
+            echo "not splitting anything under ${TOP_DIRECTORY}: no directory has enough files (see -n)" >&2
+        fi
+    }
 done
 
 # Local Variables:
