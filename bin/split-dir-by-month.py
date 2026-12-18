@@ -93,6 +93,7 @@ def guess_month(entry, use_names=False):
             name_date = date_from_name(entry.name)
             if name_date is not None:
                 return name_date.strftime("%Y-%m"), "name"
+            warn(f"no date pattern matches {entry.path}; using its modification month")
         except ValueError as error:
             warn(f"not using the date in {entry.path}: {error}")
     return modification_month(entry), "modification date"
