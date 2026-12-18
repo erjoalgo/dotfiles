@@ -141,6 +141,8 @@ for TOP_DIRECTORY in "$@"; do
     if test "${RECURSIVE}" = false; then
         if is-crowded "${TOP_DIRECTORY}" "${MIN_FILES}"; then
             split-by-month "${TOP_DIRECTORY}" "${MIN_MONTHS}"
+        else
+            echo "not splitting ${TOP_DIRECTORY}: too few files directly in it (see -n; -r checks subdirectories)" >&2
         fi
         continue
     fi
