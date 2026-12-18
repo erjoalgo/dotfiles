@@ -4,7 +4,7 @@ set -euo pipefail
 
 function usage {
     cat <<EOF
-usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [-d name] [DIRECTORY...]
+usage: $(basename "$0") [-r] [-n MIN_FILES] [-m MIN_MONTHS] [-d name|exif] [DIRECTORY...]
 
 Move the files of each DIRECTORY (default: .) into subdirectories named
 after their modification month, such as 2026-03/, when it holds more
@@ -14,8 +14,11 @@ than MIN_FILES files (default: 1000) from more than MIN_MONTHS months
   -r  also split every directory below each DIRECTORY
   -n  split only directories with more than this many files
   -m  split only directories whose files span more than this many months
-  -d  first set each file's modification date from the date in its
-      name, for names that match one of NAME_DATE_PATTERNS (in the script)
+  -d  first set each file's modification date from when it was taken:
+      name: from the date in its name, for names that match one of
+            NAME_DATE_PATTERNS (in the script)
+      exif: from its EXIF or video metadata (needs exiftool, from the
+            libimage-exiftool-perl package)
 
 Only regular files directly in a directory are moved; subdirectories
 and symlinks stay where they are. A file is never overwritten: if its
@@ -66,10 +69,20 @@ if test -n "${MIN_MONTHS}" && ! [[ "${MIN_MONTHS}" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
-if test -n "${DATE_SOURCE}" && test "${DATE_SOURCE}" != name; then
-    echo "-d takes 'name', not '${DATE_SOURCE}'" >&2
-    exit 1
-fi
+case "${DATE_SOURCE}" in
+    ""|name)
+        ;;
+    exif)
+        if ! command -v exiftool > /dev/null; then
+            echo "-d exif needs exiftool: apt-get install libimage-exiftool-perl" >&2
+            exit 1
+        fi
+        ;;
+    *)
+        echo "-d takes 'name' or 'exif', not '${DATE_SOURCE}'" >&2
+        exit 1
+        ;;
+esac
 
 if test $# -eq 0; then
     set -- .
@@ -131,11 +144,34 @@ function fix-dates-from-names {
          "${UNMATCHED_COUNT} names matched no pattern, ${REJECTED_COUNT} had an invalid date"
 }
 
+function fix-dates-from-exif {
+    local DIRECTORY=${1}
+    local EXIFTOOL_STATUS=0
+    echo "dating files in ${DIRECTORY} from their metadata:"
+    # DateTimeOriginal is when a photo was taken, so it wins over
+    # CreateDate, which videos have instead. Video times are in UTC.
+    # Files with neither fail the -if and keep their date; exiftool's
+    # summary counts them. A directory holds no subdirectory's files
+    # here: exiftool only recurses with -r.
+    exiftool -m -api QuickTimeUTC -if '$DateTimeOriginal or $CreateDate' \
+             '-FileModifyDate<CreateDate' '-FileModifyDate<DateTimeOriginal' \
+             "${DIRECTORY}" || EXIFTOOL_STATUS=$?
+    # exiftool exits 2 when every file failed the -if: no file has a date.
+    if test "${EXIFTOOL_STATUS}" -eq 2; then
+        echo "no file in ${DIRECTORY} has a date in its metadata; dates unchanged" >&2
+    elif test "${EXIFTOOL_STATUS}" -ne 0; then
+        echo "exiftool failed to date the files in ${DIRECTORY}" >&2
+        exit 1
+    fi
+}
+
 function fix-dates {
     local DIRECTORY=${1}
     local DATE_SOURCE=${2}
     if test "${DATE_SOURCE}" = name; then
         fix-dates-from-names "${DIRECTORY}"
+    elif test "${DATE_SOURCE}" = exif; then
+        fix-dates-from-exif "${DIRECTORY}"
     fi
 }
 
