@@ -167,6 +167,34 @@ def fatal(error):
     sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
 
 
+def split_crowded_directories(top_directory, recursive, min_files, min_months,
+                              date_source):
+    """Splits top_directory if it has more than min_files files, or with
+    recursive, each directory under it (itself included) that does."""
+    if not os.path.isdir(top_directory):
+        sys.exit(f"not a directory: {top_directory}")
+    if not recursive:
+        if is_crowded(top_directory, min_files):
+            split_by_month(top_directory, min_months, date_source)
+        else:
+            warn(f"not splitting {top_directory}: too few files directly in it"
+                 " (see -n; -r checks subdirectories)")
+        return
+    # Bottom-up, a directory comes after the subdirectories os.walk
+    # read from it, so the month directories a split creates aren't
+    # visited. os.walk skips unreadable directories unless told not to.
+    found_crowded = False
+    for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
+        # Directories below the limit are skipped without a message:
+        # they're most of them, and listing each would bury the splits.
+        if is_crowded(directory, min_files):
+            found_crowded = True
+            split_by_month(directory, min_months, date_source)
+    if not found_crowded:
+        warn(f"not splitting anything under {top_directory}:"
+             " no directory has enough files (see -n)")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -194,29 +222,8 @@ def main():
         sys.exit("-d exif needs exiftool: apt-get install libimage-exiftool-perl")
 
     for top_directory in args.directories:
-        if not os.path.isdir(top_directory):
-            sys.exit(f"not a directory: {top_directory}")
-        if not args.recursive:
-            if is_crowded(top_directory, args.min_files):
-                split_by_month(top_directory, args.min_months, args.date_source)
-            else:
-                warn(f"not splitting {top_directory}: too few files directly in it"
-                     " (see -n; -r checks subdirectories)")
-            continue
-        # Bottom-up, a directory comes after the subdirectories os.walk
-        # read from it, so the month directories a split creates aren't
-        # visited. os.walk skips unreadable directories unless told not to.
-        found_crowded = False
-        for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
-            # Directories below the limit are skipped without a message:
-            # they're most of them, and listing each would bury the splits.
-            if is_crowded(directory, args.min_files):
-                found_crowded = True
-                split_by_month(directory, args.min_months, args.date_source)
-        if not found_crowded:
-            warn(f"not splitting anything under {top_directory}:"
-                 " no directory has enough files (see -n)")
-
+        split_crowded_directories(top_directory, args.recursive, args.min_files,
+                                  args.min_months, args.date_source)
 
 if __name__ == "__main__":
     main()
