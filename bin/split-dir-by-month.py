@@ -89,19 +89,23 @@ def guess_months(files, use_names=False):
     the previous month. With use_names, also prints how many files got
     their month from their name and how many didn't.
     """
-    file_months = {entry.name: modification_month(entry) for entry in files}
     if not use_names:
-        return file_months
+        return {entry.name: modification_month(entry) for entry in files}
+    file_months = {}
     named_count = unmatched_count = rejected_count = 0
+    # The modification date is only read for files whose name gives no
+    # month, which saves a stat per file on a slow network mount.
     for entry in files:
         try:
             name_date = date_from_name(entry.name)
         except ValueError as error:
             warn(f"not using the date in {entry.path}: {error}")
             rejected_count += 1
+            file_months[entry.name] = modification_month(entry)
             continue
         if name_date is None:
             unmatched_count += 1
+            file_months[entry.name] = modification_month(entry)
             continue
         file_months[entry.name] = name_date.strftime("%Y-%m")
         named_count += 1
