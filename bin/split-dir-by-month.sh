@@ -122,6 +122,11 @@ function split-by-month {
         MOVED_COUNTS[${MONTH}]=$((${MOVED_COUNTS[${MONTH}]:-0} + 1))
     done
 
+    if test "${#MOVED_COUNTS[@]}" -eq 0; then
+        echo "nothing moved in ${DIRECTORY}" >&2
+        return
+    fi
+    echo "moved into month directories of ${DIRECTORY}/:"
     # Month keys are YYYY-MM, so word splitting and sort are safe here.
     for MONTH in $(printf '%s\n' "${!MOVED_COUNTS[@]}" | sort); do
         echo "  ${MONTH}: ${MOVED_COUNTS[${MONTH}]} files"
