@@ -179,18 +179,6 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     many directories were skipped that way."""
     if not os.path.isdir(top_directory):
         sys.exit(f"not a directory: {top_directory}")
-    if not recursive:
-        try:
-            had_enough_files = maybe_split_by_month(top_directory, min_files,
-                                                    min_months, date_source)
-        except OSError as error:
-            warn(f"skipping {top_directory}: {error}")
-            return 1
-        if not had_enough_files:
-            warn(f"not splitting {top_directory}: too few files directly in it"
-                 " (see -n; -r checks subdirectories)")
-        return 0
-
     found_crowded = False
     skipped_count = 0
 
@@ -203,10 +191,14 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
     # read from it, so the month directories a split creates aren't
     # visited. os.walk skips unreadable directories silently unless
     # given an onerror, which here reports and counts them.
-    for directory, _, _ in os.walk(top_directory, topdown=False,
-                                   onerror=skip_unreadable):
+    directories = (
+        (directory for directory, _, _ in
+         os.walk(top_directory, topdown=False, onerror=skip_unreadable))
+        if recursive else [top_directory])
+    for directory in directories:
         # Directories below the limit are skipped without a message:
-        # they're most of them, and listing each would bury the splits.
+        # under -r they're most of them, and listing each would bury
+        # the splits. Finding none at all is reported after the loop.
         try:
             had_enough_files = maybe_split_by_month(directory, min_files, min_months,
                                                     date_source)
@@ -217,8 +209,12 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
         if had_enough_files:
             found_crowded = True
     if not found_crowded and skipped_count == 0:
-        warn(f"not splitting anything under {top_directory}:"
-             " no directory has enough files (see -n)")
+        if recursive:
+            warn(f"not splitting anything under {top_directory}:"
+                 " no directory has enough files (see -n)")
+        else:
+            warn(f"not splitting {top_directory}: too few files directly in it"
+                 " (see -n; -r checks subdirectories)")
     return skipped_count
 
 
