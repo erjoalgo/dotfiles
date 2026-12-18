@@ -163,7 +163,7 @@ def split_by_month(directory, min_months=1, date_source=None):
         print(f"  {month}: {moved_counts[month]} files")
 
 
-def stop_on_walk_error(error):
+def fatal(error):
     sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
 
 
@@ -207,7 +207,7 @@ def main():
         # read from it, so the month directories a split creates aren't
         # visited. os.walk skips unreadable directories unless told not to.
         found_crowded = False
-        for directory, _, _ in os.walk(top_directory, topdown=False, onerror=stop_on_walk_error):
+        for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
             # Directories below the limit are skipped without a message:
             # they're most of them, and listing each would bury the splits.
             if is_crowded(directory, args.min_files):
