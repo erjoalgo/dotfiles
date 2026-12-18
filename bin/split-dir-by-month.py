@@ -191,15 +191,20 @@ def split_crowded_directories(top_directory, recursive, min_files, min_months,
                  " (see -n; -r checks subdirectories)")
         return 0
 
-    def fatal(error):
-        sys.exit(f"couldn't list the directories under {error.filename}: {error.strerror}")
+    found_crowded = False
+    skipped_count = 0
+
+    def skip_unreadable(error):
+        nonlocal skipped_count
+        warn(f"skipping {error.filename}: {error.strerror}")
+        skipped_count += 1
 
     # Bottom-up, a directory comes after the subdirectories os.walk
     # read from it, so the month directories a split creates aren't
-    # visited. os.walk skips unreadable directories unless told not to.
-    found_crowded = False
-    skipped_count = 0
-    for directory, _, _ in os.walk(top_directory, topdown=False, onerror=fatal):
+    # visited. os.walk skips unreadable directories silently unless
+    # given an onerror, which here reports and counts them.
+    for directory, _, _ in os.walk(top_directory, topdown=False,
+                                   onerror=skip_unreadable):
         # Directories below the limit are skipped without a message:
         # they're most of them, and listing each would bury the splits.
         try:
