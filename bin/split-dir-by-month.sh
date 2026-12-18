@@ -135,12 +135,19 @@ function fix-dates-from-names {
             UNMATCHED_COUNT=$((UNMATCHED_COUNT + 1))
             continue
         fi
-        # touch rejects an impossible date such as month 13, from a name
-        # that only looks like it holds one; that file keeps its date.
-        if ! touch -m -d "${FILE_DATE}" -- "${DIRECTORY}/${FILE_NAME}"; then
+        # A name that only looks like it holds a date, such as month 13,
+        # is skipped: that file keeps its date.
+        if ! date -d "${FILE_DATE}" > /dev/null; then
             echo "not dating ${DIRECTORY}/${FILE_NAME}: '${FILE_DATE}' isn't a valid date" >&2
             REJECTED_COUNT=$((REJECTED_COUNT + 1))
             continue
+        fi
+        # With a valid date, a failure is about the file or filesystem,
+        # such as no permission to set times, and would likely repeat for
+        # the rest: stop at the first, after touch's own error.
+        if ! touch -m -d "${FILE_DATE}" -- "${DIRECTORY}/${FILE_NAME}"; then
+            echo "couldn't set the date of ${DIRECTORY}/${FILE_NAME}; stopping before changing any more" >&2
+            exit 1
         fi
         FIXED_COUNT=$((FIXED_COUNT + 1))
     done
