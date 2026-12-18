@@ -84,7 +84,7 @@ function is-crowded {
 function split-by-month {
     local DIRECTORY=${1}
     local MIN_MONTHS=${2:-1}
-    local FILE_FIELDS MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
+    local FILE_FIELDS FILE_COUNT MONTH FILE_NAME MONTH_DIRECTORY DESTINATION INDEX
     local -A MONTHS=()
     # Two NUL-terminated fields per file, month then name, so any file
     # name is safe. Read once and used for both passes.
@@ -105,7 +105,8 @@ function split-by-month {
         return
     fi
 
-    echo "splitting ${DIRECTORY}: files from ${#MONTHS[@]} months"
+    FILE_COUNT=$((${#FILE_FIELDS[@]} / 2))
+    echo "splitting ${DIRECTORY}: ${FILE_COUNT} files from ${#MONTHS[@]} months"
     for ((INDEX = 0; INDEX < ${#FILE_FIELDS[@]}; INDEX += 2)); do
         MONTH=${FILE_FIELDS[INDEX]}
         FILE_NAME=${FILE_FIELDS[INDEX + 1]}
