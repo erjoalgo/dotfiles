@@ -27,7 +27,8 @@ done
 shift $((OPTIND -1))
 
 if test -z "${FULL_BACKUP:-}" -a -z "${PULL_IMAGES_PATH:-}"; then
-    PULL_IMAGES_PATH=sdcard/DCIM/Camera
+    # android-find-pull-rm.sh's default folders
+    PULL_DEFAULT_PATHS=true
 fi
 
 DEVICE_ID=$(adb shell settings get secure android_id)
@@ -77,8 +78,12 @@ if test -n "${FULL_BAKCUP:-}"; then
     if ! test -e sms.xml -a -e calls.xml; then
         echo "missing {sms,calls}.xml" && exit ${LINENO}
     fi
-elif test "${PULL_IMAGES_PATH:-}"; then
-    android-find-pull-rm.sh -p "${PULL_IMAGES_PATH}" -e jpg,jpeg,mp4 ${TEST_RUN_OPT:-} -d.
+elif test -n "${PULL_IMAGES_PATH:-}" -o -n "${PULL_DEFAULT_PATHS:-}"; then
+    PATH_OPTS=()
+    if test -n "${PULL_IMAGES_PATH:-}"; then
+        PATH_OPTS=(-p "${PULL_IMAGES_PATH}")
+    fi
+    android-find-pull-rm.sh "${PATH_OPTS[@]}" -e jpg,jpeg,mp4 ${TEST_RUN_OPT:-} -d.
 else
     echo "no valid command interpreted" && exit ${LINENO}
 fi
