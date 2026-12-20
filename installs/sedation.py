@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import struct
 import subprocess
 import time
 import traceback
@@ -24,12 +25,40 @@ class InputDetector(object):
 
     def update_input_fh_map(self):
         logging.info("updating input device list")
-        for fname in glob.glob("/dev/input/by-path/*"):
+        # Only evdev nodes: count_activity decodes input_event structs.
+        # The legacy -mouse and -joystick nodes speak other protocols, and
+        # each mirrors an -event node that is read anyway.
+        for fname in glob.glob("/dev/input/by-path/*-event*"):
             if fname not in self.fh_map:
                 logging.info("adding new input device: %s", fname)
                 fh = open(fname, "rb")
                 InputDetector._set_nonblock(fh)
                 self.fh_map[fname] = fh
+
+    # struct input_event from linux/input.h: struct timeval, then
+    # __u16 type, __u16 code, __s32 value.
+    EVENT_FORMAT = struct.Struct("llHHi")
+    EV_KEY = 0x01
+    EV_REL = 0x02
+    EV_ABS = 0x03
+    KEY_REPEAT = 2
+
+    @staticmethod
+    def count_activity(fname, data):
+        whole_events_size = len(data) - len(data) % InputDetector.EVENT_FORMAT.size
+        if whole_events_size != len(data):
+            logging.warning("input device %s: ignoring %s bytes of a partial event",
+                            fname, len(data) - whole_events_size)
+        activity = 0
+        for _sec, _usec, ev_type, _code, value in \
+                InputDetector.EVENT_FORMAT.iter_unpack(data[:whole_events_size]):
+            if ev_type == InputDetector.EV_KEY:
+                is_activity = value != InputDetector.KEY_REPEAT
+            else:
+                is_activity = ev_type in (InputDetector.EV_REL, InputDetector.EV_ABS)
+            if is_activity:
+                activity += 1
+        return activity
 
     def has_new_input(self):
         count = 0
@@ -38,10 +67,11 @@ class InputDetector(object):
         for k in list(self.fh_map.keys()):
             fh = self.fh_map[k]
             try:
-                new_chars = len(fh.read() or "")
-                count += new_chars
-                logging.info("input device %s has %s more chars",
-                             k, new_chars)
+                data = fh.read() or b""
+                activity = InputDetector.count_activity(k, data)
+                count += activity
+                logging.info("input device %s has %s activity events in %s bytes",
+                             k, activity, len(data))
             except OSError as ex:
                 logging.warning(
                     "forgtting input %s which failed to read: %s",
