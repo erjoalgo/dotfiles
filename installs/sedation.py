@@ -103,7 +103,7 @@ class XInputDetector(object):
             print(curr_input)
         else:
             logging.info("new input detected in the last interval")
-        return nothing_new
+        return not nothing_new
 
 def read_lid_state():
     lid_glob = "/proc/acpi/button/lid/LID*/state"
