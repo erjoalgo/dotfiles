@@ -192,23 +192,23 @@
       ;; error while holding CLX's display lock, freezing stumpwm.
       (call-in-main-thread
        (lambda ()
-      (if (zerop retcode)
-          (if on-success
-              (unless (eq on-success t)
-                (funcall on-success retcode output))
-              (progn
-                (format t "DDEBUG TRACE: util.lisp 0orj~%")
-                (message-wrapped "^2success of '~A ~{~A~^ ~}'^*"
-                                 command args)))
-          (if on-error
-              (unless (eq on-error t)
-                (format t "DDEBUG TRACE: util.lisp ehht~%")
-                (funcall on-error retcode output))
-              (message-wrapped
-               "^1non-zero exit: ~A of '~A ~{~A~^ ~}': ~A^*"
-               retcode
-               command args
-               output))))))))
+         (if (zerop retcode)
+             (if on-success
+                 (unless (eq on-success t)
+                   (funcall on-success retcode output))
+                 (progn
+                   (format t "DDEBUG TRACE: util.lisp 0orj~%")
+                   (message-wrapped "^2success of '~A ~{~A~^ ~}'^*"
+                                    command args)))
+             (if on-error
+                 (unless (eq on-error t)
+                   (format t "DDEBUG TRACE: util.lisp ehht~%")
+                   (funcall on-error retcode output))
+                 (message-wrapped
+                  "^1non-zero exit: ~A of '~A ~{~A~^ ~}': ~A^*"
+                  retcode
+                  command args
+                  output))))))))
 
 (defun run-command-async-notify-on-error (command &optional args)
   (run-command-async command args t nil))
