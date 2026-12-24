@@ -348,7 +348,7 @@ X_BROWSER=$(which x-www-browser-stumpwm)
 
 sudo ${APT_GET} install -y openssh-server
 
-if test -e /usr/bin/ssh.debian || ./ssh-random-env; then
+if test -e /usr/bin/ssh.debian || ssh-install-feature-random-env; then
     sed -i 's/-{RANDOM}/-${RANDOM}/' ~/.ssh/config || true
 fi
 
