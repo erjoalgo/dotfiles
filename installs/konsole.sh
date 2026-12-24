@@ -26,6 +26,6 @@ MenuBar=Disabled
 EOF
 
 
-xmlstarlet ed -d \
+xmlstarlet ed -L -d \
            '//gui/ToolBar'  \
            "${HOME}/.local/share/kxmlgui5/konsole/sessionui.rc"
