@@ -8,8 +8,8 @@ SELFD=$(dirname "${BASH_SOURCE[0]}")
 
 sudo xhost + local:docker
 
-if ! command -v docker-compose; then
-    ${SELFD}/install-docker-compose.sh
+if ! docker compose version; then
+    ${SELFD}/docker.sh
 fi
 
 # docker run --rm -i -t --privileged \
@@ -25,5 +25,5 @@ if ! test -d "${GIT_REPO}"; then
 fi
 
 cd "${GIT_REPO}"
-sudo env SCRCPY_GRAPHICS_TYPE=intel docker-compose run --rm scrcpy  \
+sudo env SCRCPY_GRAPHICS_TYPE=intel docker compose run --rm scrcpy  \
      scrcpy --show-touches
