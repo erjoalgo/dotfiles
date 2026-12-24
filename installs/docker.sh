@@ -31,4 +31,6 @@ sudo apt-get update
 
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
-sudo -u ${USER} docker run hello-world
+# The docker group only applies from the next login; sg runs the check as
+# this user with it already, so it tests the user's own access.
+sg docker -c "docker run hello-world"
