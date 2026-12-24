@@ -31,4 +31,5 @@ sudo apt-get update
 
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
-sudo -u ${USER} docker run hello-world
+# The docker group only applies from the next login, so check as root.
+sudo docker run hello-world
