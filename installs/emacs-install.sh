@@ -8,7 +8,7 @@ GNU_KEYRING_URL=https://ftp.gnu.org/gnu/gnu-keyring.gpg
 EMACS_VERSION=$(grep -Po '(?<=emacs-)[0-9]+[.][0-9]+' <<< "${URL}")
 EXT=$(grep -o "[.]tar..z$" <<< "${URL}")
 
-if command -v emacs && emacs --version | grep -F "${EMACSS_VERSION}"; then
+if command -v emacs && emacs --version | grep -F "${EMACS_VERSION}"; then
     echo emacs ${EMACS_VERSION} already installed
     exit 0
 fi
