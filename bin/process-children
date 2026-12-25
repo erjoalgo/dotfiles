@@ -8,7 +8,8 @@ function rec {
         return
     fi
     echo ${PID}
-    CHILDREN=$(pgrep -P ${PID})
+    # pgrep exits 1 when there are no children, higher on errors.
+    CHILDREN=$(pgrep -P ${PID}) || test $? = 1
     for CHILD in ${CHILDREN}; do
         rec ${CHILD}
     done
