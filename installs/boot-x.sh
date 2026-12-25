@@ -10,7 +10,9 @@ sudo apt-get install -y dirmngr || true
 
 ./migrate-xinitrc.sh
 
-./emacs-debian.sh
+if ! ./emacs-debian.sh; then
+    echo "WARNING: failed to install emacs" >&2
+fi
 
 sudo apt-get update
 sudo apt-get install -y zathura konsole pass keynav at x2x xmlstarlet
