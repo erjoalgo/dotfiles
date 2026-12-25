@@ -100,7 +100,7 @@ sudo apt-get install -y redshift xcalib xbacklight xinput
 
 sudo apt-get install -y redshift
 
-if ! which google-chrome chromium chrome; then
+if ! { which google-chrome || which chromium || which chrome; }; then
     sudo apt-get install -y chromium || sudo snap install chromium;
 fi
 
@@ -124,7 +124,7 @@ for _ in $(seq 2); do
     if chromeurl --install-manifest all; then
         break
     fi
-    mkdir ~/.config/chromium
+    mkdir -p ~/.config/chromium
 done
 popd
 
