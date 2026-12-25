@@ -121,6 +121,12 @@ it contains lisp code which sets the *per-window-bindings-rules* value")
 
 (add-hook STUMPWM:*focus-frame-hook* 'focus-frame-hook)
 
+(defun focus-group-bindings-hook (new old)
+  (declare (ignore old))
+  (update-window-bindings (group-current-window new)))
+
+(add-hook STUMPWM:*focus-group-hook* 'focus-group-bindings-hook)
+
 (defun focus-group-hook-update-env (new &optional old)
   (declare (ignore old))
   (let ((group-number (STUMPWM:group-number new)))
