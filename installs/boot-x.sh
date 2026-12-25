@@ -119,8 +119,6 @@ sudo systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.
 
 ./chrome-disable-bookmarks-bar.sh
 
-./ir.sh || echo "WARNING: failed to install the ir service"
-
 clone-git-repo "https://github.com/erjoalgo/chromeurl"
 pushd .
 cd ~/git/chromeurl/native
