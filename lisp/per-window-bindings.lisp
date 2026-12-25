@@ -33,7 +33,12 @@ it contains lisp code which sets the *per-window-bindings-rules* value")
                  `(defcommand ,(intern cmd-name "STUMPWM") () ()
                     ,(format nil "per-window binding: ~A"
                              'form)
-                    ,@form)
+                    (if (current-window)
+                        (progn ,@form)
+                        (progn
+                          (update-window-bindings nil)
+                          (message "~A: no window has focus; dropped its stale per-window bindings"
+                                   ,cmd-name))))
                  do (eval defcmd-form)
                  do
                     (stumpwm:define-key top-copy (stumpwm:kbd key) cmd-name))
