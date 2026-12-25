@@ -10,13 +10,7 @@ sudo apt-get install -y dirmngr || true
 
 ./migrate-xinitrc.sh
 
-EMACS_MAJOR_VERSION=$(emacs --version | head -1 | grep -Po '(?<=GNU Emacs )[^.]+') || true
-if ! test "${EMACS_MAJOR_VERSION}" -le 28; then
-    if ! ./emacs-install.sh; then
-        echo "warning: failed to build emacs from source"
-        which emacs || true
-    fi
-fi
+./emacs-debian.sh
 
 sudo apt-get update
 sudo apt-get install -y zathura konsole pass keynav at x2x xmlstarlet
