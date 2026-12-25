@@ -106,7 +106,7 @@ sudo apt-get install -y redshift xcalib xbacklight xinput
 
 sudo apt-get install -y redshift
 
-if ! which chromium; then
+if ! { which google-chrome || which chromium || which chrome; }; then
     sudo apt-get install -y chromium || sudo snap install chromium;
 fi
 
