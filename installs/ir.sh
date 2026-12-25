@@ -4,6 +4,9 @@ set -euo pipefail
 
 cd "$(realpath $(dirname "${BASH_SOURCE[0]}"))"
 
+source ~/.venv/bin/activate
+pip install ../bin/irremote
+
 # fail here: a failed substitution inside the heredoc would not trip set -e
 IRREMOTE=$(which irremote)
 
