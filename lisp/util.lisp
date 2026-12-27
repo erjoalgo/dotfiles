@@ -370,7 +370,9 @@ in FN is signaled again in the calling thread instead of on the main thread."
                           (append (cdr *browser-cmd*) (list url))
                           :search t :wait nil :output t :error t)
     (when raise-browser-window
-      (stumpwm::raise-browser))))
+      ;; Raising a window is X work; callers include run-command-async
+      ;; callbacks and x-service's request threads.
+      (call-in-main-thread #'stumpwm::raise-browser))))
 
 (export '(x-www-browser) :STUMPWM)
 
