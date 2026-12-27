@@ -8,12 +8,16 @@ set -euo pipefail
 export DISPLAY=${DISPLAY:-:$(ls /tmp/.X11-unix | tr -d 'X')}
 export XAUTHORITY=${XAUTHORITY:-${HOME}/.Xauthority}
 
-REMOTE_ID=$(xinput list | grep -P '2[.]4G Mouse[ \t]*id=.*keyboard' | grep -Po '(?<=id=)[0-9]+')
+DEVICES=$(xinput list)
+if ! REMOTE_ID=$(grep -P '2[.]4G Mouse[ \t]*id=.*keyboard' <<< "${DEVICES}" | grep -Po '(?<=id=)[0-9]+'); then
+    # Normal when it's unplugged: there are no keys to remap.
+    echo "media remote not connected; not remapping its keys" >&2
+    exit 0
+fi
 
 REMOTE_NAME="media_remote"
 # SYMBOLS_FILE=/tmp/xkb/symbols/custom
 SYMBOLS_FILE=/usr/share/X11/xkb/symbols/custom
-[ "$REMOTE_ID" ] || exit
 
 # remap the following keys, only for my custom vintage atari joystick connected
 # through an old USB keyboard:

@@ -59,7 +59,10 @@ EOF
     wait ${SCAN_PID} || true
     trap - SIGINT
 
-    DEVICES=$(grep -Po '(?<=Device )[A-Z0-9:]+.*' < "${TMPFILE}" | sort | uniq)
+    if ! DEVICES=$(grep -Po '(?<=Device )[A-Z0-9:]+.*' < "${TMPFILE}" | sort | uniq); then
+        echo "no bluetooth devices found" >&2
+        exit 1
+    fi
     # rm "${TMPFILE}"
     echo "select device: " 1>&2
     OLDIFS=$IFS

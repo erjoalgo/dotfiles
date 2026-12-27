@@ -5,7 +5,11 @@ set -euo pipefail
 while getopts "hdp:" OPT; do
     case ${OPT} in
     d)
-        PRINTER=$(lpstat -p -d | grep -Po '(?<=system default destination: ).*')
+        STATUS=$(lpstat -p -d)
+        if ! PRINTER=$(grep -Po '(?<=system default destination: ).*' <<< "${STATUS}"); then
+            echo "no default printer" >&2
+            exit 1
+        fi
         ;;
     p)
         PRINTER=${OPTARG}
@@ -24,7 +28,11 @@ shift $((OPTIND -1))
 PDF=${1} && shift
 
 if test -z "${PRINTER:-}"; then
-    PRINTERS=$(lpstat -t | grep -Po "^[^ ]+?(?= accepting requests)")
+    STATUS=$(lpstat -t)
+    if ! PRINTERS=$(grep -Po "^[^ ]+?(?= accepting requests)" <<< "${STATUS}"); then
+        echo "no printers accepting requests" >&2
+        exit 1
+    fi
     echo "${PRINTERS}" 1>&2
     select PRINTER in ${PRINTERS}; do
         break

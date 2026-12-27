@@ -49,11 +49,19 @@ function find-iface {
 }
 
 function find-route {
-    ip route get 8.8.8.8 | grep -Po '(?<=via )[0-9.]+'
+    ROUTE=$(ip route get 8.8.8.8)
+    if ! grep -Po '(?<=via )[0-9.]+' <<< "${ROUTE}"; then
+        echo "no router in the default route; set REAL_ROUTER" >&2
+        return 1
+    fi
 }
 
 function find-dns {
-    grep -Po '(?<=^nameserver )[0-9.]+' /etc/resolv.conf | head -1
+    if ! NAMESERVERS=$(grep -Po '(?<=^nameserver )[0-9.]+' /etc/resolv.conf); then
+        echo "no IPv4 nameserver in /etc/resolv.conf; set DNS" >&2
+        return 1
+    fi
+    head -1 <<< "${NAMESERVERS}"
 }
 
 
@@ -120,7 +128,12 @@ if test -z "${STATIC_IP_ADDRESS:-}"; then
        valid_lft forever preferred_lft forever
     sudo ip link set ${IFACE} up
 else
-    IP_ADDR=$(ip a show dev ${IFACE} | grep -Po '(?<=inet )[0-9.]+' | head -1)
+    ADDRESSES=$(ip a show dev ${IFACE})
+    if ! IP_ADDRS=$(grep -Po '(?<=inet )[0-9.]+' <<< "${ADDRESSES}"); then
+        echo "${IFACE} has no IPv4 address" >&2
+        exit 1
+    fi
+    IP_ADDR=$(head -1 <<< "${IP_ADDRS}")
 fi
 
 

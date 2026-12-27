@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-if OUTPUT=$(timeout 2s redshift -p 2>/dev/null); then
-    grep -Po "(?<=Period: ).*" <<< "${OUTPUT}"
+if OUTPUT=$(timeout 2s redshift -p 2>/dev/null) \
+        && grep -Po "(?<=Period: ).*" <<< "${OUTPUT}"; then
     exit 0
 fi
 
