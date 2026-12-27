@@ -165,14 +165,14 @@ perform ocr on it, place ocr'd text into clipboard"
                        :show nil
                        :overwrite t))
          (ocr-text (image-fn-to-text ocr-png-filename)))
-    (set-x-selection ocr-text '(:interactive :primary :secondary :clipboard))
+    (safe-set-x-selection ocr-text '(:interactive :primary :secondary :clipboard))
     (message "copied ocr of length ~D to clipboard..."
              (length ocr-text))
     '(spell-clipboard)))
 
 (define-stumpwm-type :point (input prompt)
   (declare (ignore input))
-  (read-one-line
+  (safe-read-one-line
    (current-screen)
    (concat prompt "(Return to continue): "))
   (multiple-value-bind (x y win)
@@ -187,7 +187,7 @@ perform ocr on it, place ocr'd text into clipboard"
     (cons y x)))
 
 (defun grab-pointer-prompt (prompt)
-  (read-one-line (current-screen) prompt)
+  (safe-read-one-line (current-screen) prompt)
   (grab-pointer-position))
 
 (defun grab-box (&optional prompt)
@@ -240,14 +240,16 @@ perform ocr on it, place ocr'd text into clipboard"
                 (format nil "--y=~D" y)
                 (format nil "--width=~D" w)
                 (format nil "--height=~D" h))))))
-    (set-x-selection (namestring recording-pathname) :clipboard)
+    (safe-set-x-selection (namestring recording-pathname) :clipboard)
     (message "starting byzanz recording in 1s...")
     (sleep 1)
     (unmap-all-message-windows)
     (run-command-async
      "byzanz-record"
      `(,@duration-args ,@box-args ,recording-pathname)
-     (eval `(lambda () (x-www-browser (pathname-to-url ,recording-pathname) t))))))
+     (eval `(lambda (retcode output)
+              (declare (ignore retcode output))
+              (x-www-browser (pathname-to-url ,recording-pathname) t))))))
 
 (defcommand byzanz-record-auto () ()
   (handler-case (byzanz-record-auto-stop)

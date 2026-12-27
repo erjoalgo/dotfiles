@@ -75,7 +75,7 @@
                (STUMPWM:completing-read (STUMPWM:current-screen) "Select search engine: "
                                         (mapcar #'search-engine-id *search-engines*)
                                         :require-match t)))
-         (raw-query (STUMPWM:read-one-line
+         (raw-query (STUMPWM:safe-read-one-line
                      (STUMPWM:current-screen)
                      (format nil "~A query: ~%" engine-id)
                      :initial-input

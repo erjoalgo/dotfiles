@@ -224,24 +224,65 @@
 (defvar *message-lock* (bt:make-lock))
 
 (defun message-wrapped (fmt &rest args)
-  (let* ((text (apply #'format nil fmt args))
-         (screen (current-screen))
-         (pixels-per-char (text-line-width
-                           (screen-font screen) "a"
-                           :translate #'translate-id))
-         (pixels-per-line (screen-width screen))
-         (chars-per-line (floor pixels-per-line pixels-per-char)))
-    (if (zerop chars-per-line)
-        (progn
-          (warn "no usable displays?")
-          (bt:with-lock-held (*message-lock*)
-            (STUMPWM::message (apply #'format nil fmt args))))
-        (progn
-          (assert (> chars-per-line 0))
-          (bt:with-lock-held (*message-lock*)
-            (echo-string-list screen (wrap-text text chars-per-line)))))))
+  (let ((text (apply #'format nil fmt args)))
+    ;; Draw on the main thread (call-in-main-thread queues it when called
+    ;; from another thread): drawing from a background thread can hit an
+    ;; X error while holding CLX's display lock, freezing stumpwm.
+    (call-in-main-thread
+     (lambda ()
+       (let* ((screen (current-screen))
+              (pixels-per-char (text-line-width
+                                (screen-font screen) "a"
+                                :translate #'translate-id))
+              (pixels-per-line (screen-width screen))
+              (chars-per-line (floor pixels-per-line pixels-per-char)))
+         (if (zerop chars-per-line)
+             (progn
+               (warn "no usable displays?")
+               (bt:with-lock-held (*message-lock*)
+                 (STUMPWM::message (apply #'format nil fmt args))))
+             (progn
+               (assert (> chars-per-line 0))
+               (bt:with-lock-held (*message-lock*)
+                 (echo-string-list screen (wrap-text text chars-per-line))))))))))
 
 (export '(message-wrapped) :STUMPWM)
+
+(defun call-in-main-thread-and-wait (fn)
+  "Run FN on stumpwm's main thread and return its values.
+From another thread, queue it with call-in-main-thread and wait; an error
+in FN is signaled again in the calling thread instead of on the main thread."
+  (if (in-main-thread-p)
+      (funcall fn)
+      (let ((done (sb-thread:make-semaphore))
+            values
+            fn-error)
+        (call-in-main-thread
+         (lambda ()
+           ;; Signal even on a non-local exit (a throw out of FN), or the
+           ;; caller would wait forever.
+           (unwind-protect
+                (handler-case (setf values (multiple-value-list (funcall fn)))
+                  (error (err) (setf fn-error err)))
+             (sb-thread:signal-semaphore done))))
+        (sb-thread:wait-on-semaphore done)
+        (when fn-error
+          (error fn-error))
+        (values-list values))))
+
+(export '(call-in-main-thread-and-wait) :STUMPWM)
+
+(defun safe-read-one-line (&rest args)
+  "read-one-line, from any thread: the prompt runs on the main thread."
+  (call-in-main-thread-and-wait (lambda () (apply #'read-one-line args))))
+
+(export '(safe-read-one-line) :STUMPWM)
+
+(defun safe-set-x-selection (&rest args)
+  "set-x-selection, from any thread: it runs on the main thread."
+  (call-in-main-thread-and-wait (lambda () (apply #'set-x-selection args))))
+
+(export '(safe-set-x-selection) :STUMPWM)
 
 (defparameter *message-colors*
   '(:black
@@ -295,7 +336,7 @@
 
 (define-stumpwm-type :non-blank-string (input prompt)
   (or (argument-pop input)
-      (let ((line (read-one-line (current-screen) prompt)))
+      (let ((line (safe-read-one-line (current-screen) prompt)))
         (when (and line (not (string-blank-p line)))
           line))
       (throw 'error "Abort.")))
@@ -329,7 +370,9 @@
                           (append (cdr *browser-cmd*) (list url))
                           :search t :wait nil :output t :error t)
     (when raise-browser-window
-      (stumpwm::raise-browser))))
+      ;; Raising a window is X work; callers include run-command-async
+      ;; callbacks and x-service's request threads.
+      (call-in-main-thread #'stumpwm::raise-browser))))
 
 (export '(x-www-browser) :STUMPWM)
 
