@@ -141,10 +141,7 @@ else
         echo ""
         echo "evince is only a preview. Don't print from it: it may use the wrong paper size."
         echo "To print, answer y at the prompt in this terminal."
-        if ! read -r -p "Press Enter to open the preview... "; then
-            echo "no input available, not opening the preview or printing" >&2
-            exit 1
-        fi
+        read -r -p "Press Enter to open the preview... "
     fi
     evince "${OUTPUT}" &
 fi
