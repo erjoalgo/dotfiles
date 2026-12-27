@@ -234,21 +234,21 @@
     ;; X error while holding CLX's display lock, freezing stumpwm.
     (call-in-main-thread
      (lambda ()
-  (let* ((screen (current-screen))
-         (pixels-per-char (text-line-width
-                           (screen-font screen) "a"
-                           :translate #'translate-id))
-         (pixels-per-line (screen-width screen))
-         (chars-per-line (floor pixels-per-line pixels-per-char)))
-    (if (zerop chars-per-line)
-        (progn
-          (warn "no usable displays?")
-          (bt:with-lock-held (*message-lock*)
-            (STUMPWM::message (apply #'format nil fmt args))))
-        (progn
-          (assert (> chars-per-line 0))
-          (bt:with-lock-held (*message-lock*)
-            (echo-string-list screen (wrap-text text chars-per-line))))))))))
+       (let* ((screen (current-screen))
+              (pixels-per-char (text-line-width
+                                (screen-font screen) "a"
+                                :translate #'translate-id))
+              (pixels-per-line (screen-width screen))
+              (chars-per-line (floor pixels-per-line pixels-per-char)))
+         (if (zerop chars-per-line)
+             (progn
+               (warn "no usable displays?")
+               (bt:with-lock-held (*message-lock*)
+                 (STUMPWM::message (apply #'format nil fmt args))))
+             (progn
+               (assert (> chars-per-line 0))
+               (bt:with-lock-held (*message-lock*)
+                 (echo-string-list screen (wrap-text text chars-per-line))))))))))
 
 (export '(message-wrapped) :STUMPWM)
 
