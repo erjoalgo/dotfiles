@@ -252,6 +252,30 @@
 
 (export '(message-wrapped) :STUMPWM)
 
+(defun call-in-main-thread-and-wait (fn)
+  "Run FN on stumpwm's main thread and return its values.
+From another thread, queue it with call-in-main-thread and wait; an error
+in FN is signaled again in the calling thread instead of on the main thread."
+  (if (in-main-thread-p)
+      (funcall fn)
+      (let ((done (sb-thread:make-semaphore))
+            values
+            fn-error)
+        (call-in-main-thread
+         (lambda ()
+           ;; Signal even on a non-local exit (a throw out of FN), or the
+           ;; caller would wait forever.
+           (unwind-protect
+                (handler-case (setf values (multiple-value-list (funcall fn)))
+                  (error (err) (setf fn-error err)))
+             (sb-thread:signal-semaphore done))))
+        (sb-thread:wait-on-semaphore done)
+        (when fn-error
+          (error fn-error))
+        (values-list values))))
+
+(export '(call-in-main-thread-and-wait) :STUMPWM)
+
 (defparameter *message-colors*
   '(:black
     :red
