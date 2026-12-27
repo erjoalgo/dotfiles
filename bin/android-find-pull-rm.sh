@@ -5,14 +5,16 @@ set -euo pipefail
 ADB_CMD=(adb)
 FIND_CMD=(find)
 
-PULL_IMAGES_PATH=sdcard/DCIM/Camera
+# Without -p, pull from each of these that the device has.
+DEFAULT_PULL_PATHS=(sdcard/DCIM/Camera "sdcard/DCIM/Ruko Pro")
+PULL_PATHS=()
 EXTS=jpg,jpeg,mp4
 SAVE_HOME=${ANDROID_MEDIA_HOME:-}
 
 while getopts "s:p:e:nh" OPT; do
     case ${OPT} in
         p)
-            PULL_IMAGES_PATH=${OPTARG}
+            PULL_PATHS+=("${OPTARG}")
             ;;
         s)
             DEVICE_ID=${OPTARG}
@@ -38,10 +40,6 @@ done
 shift $((OPTIND -1))
 
 
-# adb shell joins its arguments into one command line for the device's
-# shell, so quote the path there for names with spaces like "Ruko Pro".
-FIND_CMD+=("$(printf %q "${PULL_IMAGES_PATH}")")
-
 for EXT in $(sed 's/,/ /g' <<< ${EXTS}); do
     FIND_CMD+=("-iname")
     FIND_CMD+=("*.${EXT}")
@@ -60,6 +58,29 @@ mkdir -p "${SAVE_DIR}"
 cd "${SAVE_DIR}"
 
 "${ADB_CMD[@]}" shell command -v find
+
+if test ${#PULL_PATHS[@]} = 0; then
+    for DEFAULT_PATH in "${DEFAULT_PULL_PATHS[@]}"; do
+        # adb shell joins its arguments into one command line for the
+        # device's shell, so quote paths there for names like "Ruko Pro".
+        if "${ADB_CMD[@]}" shell test -d "$(printf %q "${DEFAULT_PATH}")"; then
+            PULL_PATHS+=("${DEFAULT_PATH}")
+        else
+            # Not every phone has every app's folder.
+            echo "skipping ${DEFAULT_PATH}: not on ${DEVICE_ID}"
+        fi
+    done
+    if test ${#PULL_PATHS[@]} = 0; then
+        echo "none of the default folders are on ${DEVICE_ID}: ${DEFAULT_PULL_PATHS[*]}"
+        exit ${LINENO}
+    fi
+fi
+
+QUOTED_PATHS=()
+for PULL_PATH in "${PULL_PATHS[@]}"; do
+    QUOTED_PATHS+=("$(printf %q "${PULL_PATH}")")
+done
+FIND_CMD=("${FIND_CMD[0]}" "${QUOTED_PATHS[@]}" "${FIND_CMD[@]:1}")
 
 if test -z "${NO_PULL:-}"; then
     PULL=(xargs -d '\n' -n1 "$(which adb-pull-rm.sh)")

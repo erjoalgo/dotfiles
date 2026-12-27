@@ -26,10 +26,6 @@ while getopts "hfi:n" OPT; do
 done
 shift $((OPTIND -1))
 
-if test -z "${FULL_BACKUP:-}" -a -z "${PULL_IMAGES_PATH:-}"; then
-    PULL_IMAGES_PATH=sdcard/DCIM/Camera
-fi
-
 DEVICE_ID=$(adb shell settings get secure android_id)
 DIR="${HOME}/mnts/backup/android/${DEVICE_ID}"
 test -e "${HOME}/mnts/backup/hello"
@@ -77,8 +73,12 @@ if test -n "${FULL_BAKCUP:-}"; then
     if ! test -e sms.xml -a -e calls.xml; then
         echo "missing {sms,calls}.xml" && exit ${LINENO}
     fi
-elif test "${PULL_IMAGES_PATH:-}"; then
-    android-find-pull-rm.sh -p "${PULL_IMAGES_PATH}" -e jpg,jpeg,mp4 ${TEST_RUN_OPT:-} -d.
+elif test -z "${FULL_BACKUP:-}" -o -n "${PULL_IMAGES_PATH:-}"; then
+    PATH_OPTS=()
+    if test -n "${PULL_IMAGES_PATH:-}"; then
+        PATH_OPTS=(-p "${PULL_IMAGES_PATH}")
+    fi
+    android-find-pull-rm.sh "${PATH_OPTS[@]}" -e jpg,jpeg,mp4 ${TEST_RUN_OPT:-} -d.
 else
     echo "no valid command interpreted" && exit ${LINENO}
 fi
