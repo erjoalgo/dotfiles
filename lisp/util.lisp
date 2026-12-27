@@ -228,8 +228,13 @@
 (defvar *message-lock* (bt:make-lock))
 
 (defun message-wrapped (fmt &rest args)
-  (let* ((text (apply #'format nil fmt args))
-         (screen (current-screen))
+  (let ((text (apply #'format nil fmt args)))
+    ;; Draw on the main thread (call-in-main-thread queues it when called
+    ;; from another thread): drawing from a background thread can hit an
+    ;; X error while holding CLX's display lock, freezing stumpwm.
+    (call-in-main-thread
+     (lambda ()
+  (let* ((screen (current-screen))
          (pixels-per-char (text-line-width
                            (screen-font screen) "a"
                            :translate #'translate-id))
@@ -243,7 +248,7 @@
         (progn
           (assert (> chars-per-line 0))
           (bt:with-lock-held (*message-lock*)
-            (echo-string-list screen (wrap-text text chars-per-line)))))))
+            (echo-string-list screen (wrap-text text chars-per-line))))))))))
 
 (export '(message-wrapped) :STUMPWM)
 
