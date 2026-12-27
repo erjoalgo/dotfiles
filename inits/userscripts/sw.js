@@ -15,6 +15,11 @@ const SCRIPTS = [
     id: 'forgejo-expand',
     matches: ['http://localhost:3123/*'],
     js: [{ file: 'forgejo-expand.js' }]
+  },
+  {
+    id: 'forgejo-single-comment',
+    matches: ['http://localhost:3123/*'],
+    js: [{ file: 'forgejo-single-comment.js' }]
   }
 ];
 
