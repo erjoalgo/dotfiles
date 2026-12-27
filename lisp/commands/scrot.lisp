@@ -247,7 +247,9 @@ perform ocr on it, place ocr'd text into clipboard"
     (run-command-async
      "byzanz-record"
      `(,@duration-args ,@box-args ,recording-pathname)
-     (eval `(lambda () (x-www-browser (pathname-to-url ,recording-pathname) t))))))
+     (eval `(lambda (retcode output)
+              (declare (ignore retcode output))
+              (x-www-browser (pathname-to-url ,recording-pathname) t))))))
 
 (defcommand byzanz-record-auto () ()
   (handler-case (byzanz-record-auto-stop)
