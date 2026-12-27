@@ -38,7 +38,9 @@ done
 shift $((OPTIND -1))
 
 
-FIND_CMD+=(${PULL_IMAGES_PATH})
+# adb shell joins its arguments into one command line for the device's
+# shell, so quote the path there for names with spaces like "Ruko Pro".
+FIND_CMD+=("$(printf %q "${PULL_IMAGES_PATH}")")
 
 for EXT in $(sed 's/,/ /g' <<< ${EXTS}); do
     FIND_CMD+=("-iname")
@@ -60,7 +62,7 @@ cd "${SAVE_DIR}"
 "${ADB_CMD[@]}" shell command -v find
 
 if test -z "${NO_PULL:-}"; then
-    PULL=(xargs -L1 $(which adb-pull-rm.sh))
+    PULL=(xargs -d '\n' -n1 "$(which adb-pull-rm.sh)")
 else
     PULL=(cat)
 fi

@@ -28,7 +28,7 @@ if grep -i "no such file\|does not exist" <<< "${OUT}"; then
 fi
 
 if ! test -e "${LOCAL_NAME}"; then
-    mkdir -p $(dirname "${LOCAL_NAME}")
+    mkdir -p "$(dirname "${LOCAL_NAME}")"
     ${ADB_CMD[@]} pull "${ANDROID_PATH}" "${LOCAL_NAME}"
 fi
 
@@ -40,6 +40,6 @@ if test "${MD5_ANDROID}" = "${MD5_HDD}"; then
     echo "success!"
 else
     echo "unexpected checksum for ${ANDROID_PATH}: ${MD5_ANDROID} vs ${MD5_HDD}"
-    echo "${ANDROID_PATH}\t$(${ADB_CMD[@]} shell du -b ${ANDROID_PATH})"
-    echo "${LOCAL_NAME}\t$(du -b ${LOCAL_NAME})"
+    echo "${ANDROID_PATH}\t$(${ADB_CMD[@]} shell du -b "\"${ANDROID_PATH}\"")"
+    echo "${LOCAL_NAME}\t$(du -b "${LOCAL_NAME}")"
 fi
