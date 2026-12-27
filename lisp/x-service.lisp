@@ -90,8 +90,8 @@ The capturing behavior is based on wrapping `ppcre:register-groups-bind'
            (notify (equal (read-header :STUMPWM-NOTIFY) "true")))
        (handler-case
            (progn
-             (stumpwm:set-x-selection contents :clipboard)
-             (stumpwm:set-x-selection contents :primary))
+             (stumpwm:safe-set-x-selection contents :clipboard)
+             (stumpwm:safe-set-x-selection contents :primary))
          (error (err)
            (declare (ignore err))
            (stumpwm::message-wrapped

@@ -9,5 +9,5 @@
    (lambda (retcode output)
      (ppcre:register-groups-bind (url)
          ("Uploaded to: (http.*)" output)
-       (set-x-selection url :clipboard)
+       (safe-set-x-selection url :clipboard)
        (message-wrapped "^2created snipit at: ~A^*" url)))))

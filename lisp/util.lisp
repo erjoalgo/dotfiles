@@ -282,6 +282,12 @@ in FN is signaled again in the calling thread instead of on the main thread."
 
 (export '(safe-read-one-line) :STUMPWM)
 
+(defun safe-set-x-selection (&rest args)
+  "set-x-selection, from any thread: it runs on the main thread."
+  (call-in-main-thread-and-wait (lambda () (apply #'set-x-selection args))))
+
+(export '(safe-set-x-selection) :STUMPWM)
+
 (defparameter *message-colors*
   '(:black
     :red
