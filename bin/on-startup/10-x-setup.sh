@@ -2,6 +2,8 @@
 
 xmodmap-load.sh
 xmodmap-load.sh
+# X loses the xmodmap when it re-adds a keyboard; reload it then.
+xmodmap-reload-on-input-change.sh &
 
 CURRENT_BACKLIGHT=$(xbacklight -get)
 if test $? -eq 0 &&  expr ${CURRENT_BACKLIGHT} \> 70; then
