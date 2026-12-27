@@ -276,6 +276,12 @@ in FN is signaled again in the calling thread instead of on the main thread."
 
 (export '(call-in-main-thread-and-wait) :STUMPWM)
 
+(defun safe-read-one-line (&rest args)
+  "read-one-line, from any thread: the prompt runs on the main thread."
+  (call-in-main-thread-and-wait (lambda () (apply #'read-one-line args))))
+
+(export '(safe-read-one-line) :STUMPWM)
+
 (defparameter *message-colors*
   '(:black
     :red
@@ -328,7 +334,7 @@ in FN is signaled again in the calling thread instead of on the main thread."
 
 (define-stumpwm-type :non-blank-string (input prompt)
   (or (argument-pop input)
-      (let ((line (read-one-line (current-screen) prompt)))
+      (let ((line (safe-read-one-line (current-screen) prompt)))
         (when (and line (not (string-blank-p line)))
           line))
       (throw 'error "Abort.")))

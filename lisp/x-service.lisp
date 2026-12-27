@@ -130,7 +130,7 @@ The capturing behavior is based on wrapping `ppcre:register-groups-bind'
           (read-header :STUMPWM-COMPLETIONS))
         (require-match
           (read-header :STUMPWM-REQUIRE-MATCH)))
-    (or (stumpwm:read-one-line
+    (or (stumpwm:safe-read-one-line
          (stumpwm:current-screen) (format nil "~A " prompt)
          :completions completions
          :require-match require-match)

@@ -334,7 +334,7 @@
 (defun ledger-read-password-id ()
   (let* ((url (mozrepl:chrome-get-url))
          (password-id
-          (read-one-line (current-screen) "enter ledger password id: "
+          (safe-read-one-line (current-screen) "enter ledger password id: "
                          :initial-input (if url (password-id-from-url url) ""))))
     password-id))
 
@@ -365,7 +365,7 @@
 
 (defcommand kinit () ()
   "kinit admin && aklog -d"
-  (let ((pass (read-one-line (current-screen) "enter kinit password: " :password t))
+  (let ((pass (safe-read-one-line (current-screen) "enter kinit password: " :password t))
         proc
         output)
     (assert pass)

@@ -87,7 +87,7 @@
                  (setf value
                        (or
                         (unless no-prompt
-                          (stumpwm:read-one-line (stumpwm:current-screen)
+                          (stumpwm:safe-read-one-line (stumpwm:current-screen)
                                                (or prompt (format nil "enter ~A: " name))))
                         (if optional
                             ""

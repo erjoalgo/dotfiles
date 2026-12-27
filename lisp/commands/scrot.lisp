@@ -172,7 +172,7 @@ perform ocr on it, place ocr'd text into clipboard"
 
 (define-stumpwm-type :point (input prompt)
   (declare (ignore input))
-  (read-one-line
+  (safe-read-one-line
    (current-screen)
    (concat prompt "(Return to continue): "))
   (multiple-value-bind (x y win)
@@ -187,7 +187,7 @@ perform ocr on it, place ocr'd text into clipboard"
     (cons y x)))
 
 (defun grab-pointer-prompt (prompt)
-  (read-one-line (current-screen) prompt)
+  (safe-read-one-line (current-screen) prompt)
   (grab-pointer-position))
 
 (defun grab-box (&optional prompt)
