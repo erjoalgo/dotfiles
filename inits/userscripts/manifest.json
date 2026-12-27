@@ -2,12 +2,15 @@
   "name": "userscripts",
   "version": "1.0",
   "manifest_version": 3,
-  "minimum_chrome_version": "120",
-  "description": "Registers the user scripts in this directory with chrome.userScripts.",
+  "minimum_chrome_version": "135",
+  "description": "Runs the user scripts in this directory. Click the icon to turn them off or on for a tab.",
   "background": {
     "service_worker": "sw.js"
   },
-  "permissions": ["userScripts"],
+  "action": {
+    "default_title": "Turn user scripts off or on for this tab"
+  },
+  "permissions": ["storage", "userScripts", "webNavigation"],
   "host_permissions": [
     "https://learning.edx.org/*",
     "https://*.realestateu.com/*",

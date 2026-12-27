@@ -1,4 +1,4 @@
-// Scripts to inject, as chrome.userScripts.RegisteredUserScript entries.
+// Scripts to run, with match patterns for the pages to run them on.
 // Add each script's hosts to host_permissions in manifest.json too.
 const SCRIPTS = [
   {
@@ -23,7 +23,62 @@ const SCRIPTS = [
   }
 ];
 
-async function registerAll() {
+// Clicking the toolbar icon turns the scripts off or on for that tab. Registered
+// scripts can't be limited to some tabs, so each page load runs them instead.
+
+const offKey = (tabId) => `off-${tabId}`;
+
+async function isOff(tabId) {
+  const key = offKey(tabId);
+  const stored = await chrome.storage.session.get(key);
+  return key in stored;
+}
+
+async function matchingScripts(tabId) {
+  const matching = [];
+  for (const script of SCRIPTS) {
+    const tabs = await chrome.tabs.query({ url: script.matches });
+    if (tabs.some((tab) => tab.id === tabId)) {
+      matching.push(script);
+    }
+  }
+  return matching;
+}
+
+async function runScript(script, target) {
+  try {
+    const results = await chrome.userScripts.execute({ target, js: script.js });
+    for (const { error } of results) {
+      if (error) {
+        console.error(`User script "${script.id}" failed: ${error}`);
+      }
+    }
+  } catch (err) {
+    let hint = '';
+    if (err.message.startsWith('Could not load')) {
+      hint =
+        ' If it is listed in vendor.txt, run ' +
+        'bin/chrome-extension-fetch-vendor.sh on this directory ' +
+        '(chrome.sh does on launch), then reload the extension.';
+    }
+    console.error(`User script "${script.id}" not run: ${err.message.replace(/\.$/, '')}.${hint}`);
+  }
+}
+
+async function onPageLoad({ tabId, frameId, documentId }) {
+  if (frameId !== 0) {
+    return;
+  }
+  const off = await isOff(tabId);
+  if (off) {
+    // Navigating clears a tab's badge.
+    await chrome.action.setBadgeText({ tabId, text: 'off' });
+    return;
+  }
+  const scripts = await matchingScripts(tabId);
+  if (scripts.length === 0) {
+    return;
+  }
   if (!chrome.userScripts) {
     console.error(
       'User scripts are off. Turn on "Allow User Scripts" in this ' +
@@ -31,22 +86,37 @@ async function registerAll() {
     );
     return;
   }
-  await chrome.userScripts.unregister();
-  for (const script of SCRIPTS) {
-    try {
-      await chrome.userScripts.register([script]);
-    } catch (err) {
-      let hint = '';
-      if (err.message.startsWith('Could not load')) {
-        hint =
-          ' If it is listed in vendor.txt, run ' +
-          'bin/chrome-extension-fetch-vendor.sh on this directory ' +
-          '(chrome.sh does on launch), then reload the extension.';
-      }
-      console.error(`User script "${script.id}" not registered: ${err.message.replace(/\.$/, '')}.${hint}`);
-    }
+  const target = { tabId, documentIds: [documentId] };
+  await Promise.all(scripts.map((script) => runScript(script, target)));
+}
+
+async function toggleTab({ id: tabId }) {
+  const wasOff = await isOff(tabId);
+  if (wasOff) {
+    await chrome.storage.session.remove(offKey(tabId));
+  } else {
+    await chrome.storage.session.set({ [offKey(tabId)]: true });
+  }
+  await chrome.action.setBadgeText({ tabId, text: wasOff ? '' : 'off' });
+  // A script that already ran can't be undone without reloading the page.
+  const scripts = await matchingScripts(tabId);
+  if (scripts.length > 0) {
+    await chrome.tabs.reload(tabId);
   }
 }
 
-chrome.runtime.onInstalled.addListener(registerAll);
-chrome.runtime.onStartup.addListener(registerAll);
+// Earlier versions registered the scripts, which would ignore the toggle.
+async function clearRegistered() {
+  if (!chrome.userScripts) {
+    console.warn('Registered user scripts not cleared: user scripts are off.');
+    return;
+  }
+  await chrome.userScripts.unregister();
+}
+
+chrome.runtime.onInstalled.addListener(clearRegistered);
+chrome.webNavigation.onCommitted.addListener(onPageLoad);
+chrome.action.onClicked.addListener(toggleTab);
+chrome.tabs.onRemoved.addListener((tabId) =>
+  chrome.storage.session.remove(offKey(tabId))
+);
