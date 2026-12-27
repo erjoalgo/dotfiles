@@ -188,10 +188,6 @@
         (run-command-retcode-output command
                                     ;; coerce all args to string
                                     (mapcar 'princ-to-string args))
-      ;; Report on the main thread: drawing from this thread can hit an X
-      ;; error while holding CLX's display lock, freezing stumpwm.
-      (call-in-main-thread
-       (lambda ()
       (if (zerop retcode)
           (if on-success
               (unless (eq on-success t)
@@ -208,7 +204,7 @@
                "^1non-zero exit: ~A of '~A ~{~A~^ ~}': ~A^*"
                retcode
                command args
-               output))))))))
+               output))))))
 
 (defun run-command-async-notify-on-error (command &optional args)
   (run-command-async command args t nil))
