@@ -26,11 +26,6 @@ while getopts "hfi:n" OPT; do
 done
 shift $((OPTIND -1))
 
-if test -z "${FULL_BACKUP:-}" -a -z "${PULL_IMAGES_PATH:-}"; then
-    # android-find-pull-rm.sh's default folders
-    PULL_DEFAULT_PATHS=true
-fi
-
 DEVICE_ID=$(adb shell settings get secure android_id)
 DIR="${HOME}/mnts/backup/android/${DEVICE_ID}"
 test -e "${HOME}/mnts/backup/hello"
@@ -78,7 +73,7 @@ if test -n "${FULL_BAKCUP:-}"; then
     if ! test -e sms.xml -a -e calls.xml; then
         echo "missing {sms,calls}.xml" && exit ${LINENO}
     fi
-elif test -n "${PULL_IMAGES_PATH:-}" -o -n "${PULL_DEFAULT_PATHS:-}"; then
+elif test -z "${FULL_BACKUP:-}" -o -n "${PULL_IMAGES_PATH:-}"; then
     PATH_OPTS=()
     if test -n "${PULL_IMAGES_PATH:-}"; then
         PATH_OPTS=(-p "${PULL_IMAGES_PATH}")
