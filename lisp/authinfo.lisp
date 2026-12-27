@@ -88,7 +88,7 @@
                        (or
                         (unless no-prompt
                           (stumpwm:safe-read-one-line (stumpwm:current-screen)
-                                               (or prompt (format nil "enter ~A: " name))))
+                                                    (or prompt (format nil "enter ~A: " name))))
                         (if optional
                             ""
                             (error "required value not provided: ~A" name)))))

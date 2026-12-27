@@ -198,7 +198,7 @@
                    ;; `((0 . ,(car displays)))
                    "0"
                    (safe-read-one-line (current-screen)
-                                  prompt)))
+                                       prompt)))
          (order (loop for c across line
                       collect (- (char-code c) (char-code #\0)))))
     (when (and order

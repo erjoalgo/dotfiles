@@ -335,7 +335,7 @@
   (let* ((url (mozrepl:chrome-get-url))
          (password-id
           (safe-read-one-line (current-screen) "enter ledger password id: "
-                         :initial-input (if url (password-id-from-url url) ""))))
+                              :initial-input (if url (password-id-from-url url) ""))))
     password-id))
 
 (defcommand ledger-password-backup-restore
