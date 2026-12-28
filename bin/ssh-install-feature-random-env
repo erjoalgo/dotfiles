@@ -30,7 +30,11 @@ if test -e ./ssh; then
     rm ./ssh
 fi
 
-if ! ( autoreconf && ./configure && make ) && test -e ./ssh; then
+if ! ( autoreconf && ./configure && make ); then
+    if ! test -e ./ssh; then
+        echo "ERROR: build failed and ./ssh was not built" >&2
+        exit 1
+    fi
     echo "warn: proceeding on build failure since ./ssh was built"
 fi
 
