@@ -331,7 +331,9 @@ in FN is signaled again in the calling thread instead of on the main thread."
   (let ((start-time-sym (gensym "start-time")))
     `(let ((,start-time-sym (get-internal-real-time)))
        ,form
-       (let ((,elapsed-time-ms-var (- (get-internal-real-time) ,start-time-sym)))
+       (let ((,elapsed-time-ms-var
+               (round (* 1000 (- (get-internal-real-time) ,start-time-sym))
+                      internal-time-units-per-second)))
          ,@body))))
 
 (define-stumpwm-type :non-blank-string (input prompt)
