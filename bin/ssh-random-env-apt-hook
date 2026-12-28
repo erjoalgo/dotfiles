@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Run by apt as root after each dpkg run (DPkg::Post-Invoke, installed by
-# installs/ssh-random-env-apt-hook.sh). If an openssh-client upgrade put
+# installs/install-ssh-random-env-apt-hook.sh). If an openssh-client upgrade put
 # Debian's ssh back over the patched one, rebuild the patch as USER in
 # the background, so apt doesn't wait on the build.
 
