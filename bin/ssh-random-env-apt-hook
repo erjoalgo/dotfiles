@@ -17,14 +17,14 @@ if ! test -e "${SSH}.debian"; then
     exit 0
 fi
 
-CHECK_RC=0
-"${SELFD}/ssh-is-debian-build" "${SSH}" || CHECK_RC=$?
-if test "${CHECK_RC}" = 1; then
+# Debian's build says e.g. "OpenSSH_10.0p2 Debian-7"; the fork's doesn't.
+if ! SSH_VERSION=$("${SSH}" -V 2>&1); then
+    echo "ssh-random-env: ${SSH} -V failed: ${SSH_VERSION}" >&2
+    exit 1
+fi
+if ! grep -qF ' Debian-' <<< "${SSH_VERSION}"; then
     # Still the patched build: this dpkg run didn't touch ssh.
     exit 0
-elif test "${CHECK_RC}" != 0; then
-    echo "ssh-random-env: couldn't tell whether ${SSH} is Debian's build" >&2
-    exit 1
 fi
 
 if systemctl is-active --quiet "${UNIT}"; then
