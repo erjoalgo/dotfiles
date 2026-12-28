@@ -12,3 +12,6 @@ DPkg::Post-Invoke { "${HOOK} $(whoami)"; };
 EOF
 
 sudo apt-config dump | grep -F "${HOOK}"
+
+# Don't wait for the next dpkg run to patch ssh.
+sudo "${HOOK}" "$(whoami)"

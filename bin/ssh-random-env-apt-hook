@@ -1,9 +1,10 @@
 #!/bin/bash
 
 # Run by apt as root after each dpkg run (DPkg::Post-Invoke, installed by
-# installs/install-ssh-random-env-apt-hook.sh). If an openssh-client upgrade put
-# Debian's ssh back over the patched one, rebuild the patch as USER in
-# the background, so apt doesn't wait on the build.
+# installs/install-ssh-random-env-apt-hook.sh). If /usr/bin/ssh is Debian's
+# build, because the patch was never installed or an openssh-client
+# upgrade put Debian's back, build the patch as USER in the background,
+# so apt doesn't wait on the build.
 
 set -euo pipefail
 
@@ -11,11 +12,6 @@ USER_NAME=${1} && shift
 SELFD="$(dirname $(realpath $0))"
 SSH=/usr/bin/ssh
 UNIT=ssh-random-env-rebuild
-
-if ! test -e "${SSH}.debian"; then
-    # The patched ssh was never installed on this machine.
-    exit 0
-fi
 
 # Debian's build says e.g. "OpenSSH_10.0p2 Debian-7"; the fork's doesn't.
 if ! SSH_VERSION=$("${SSH}" -V 2>&1); then
@@ -38,8 +34,8 @@ if systemctl is-failed --quiet "${UNIT}"; then
     systemctl reset-failed "${UNIT}"
 fi
 
-echo "ssh-random-env: ${SSH} is Debian's build again;" \
-     "rebuilding the patched ssh in ${UNIT}"
+echo "ssh-random-env: ${SSH} is Debian's build;" \
+     "building the patched ssh in ${UNIT}"
 systemd-run --unit "${UNIT}" --uid "${USER_NAME}" \
             -p Description="Rebuild ssh with \${RANDOM} in RemoteForward paths" \
             "${SELFD}/ssh-install-feature-random-env"
