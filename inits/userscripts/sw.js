@@ -1,3 +1,6 @@
+// Bump the version in manifest.json with every change to this directory, so
+// chrome://extensions shows whether Chrome has loaded it.
+
 // Scripts to run, with match patterns for the pages to run them on.
 // Add each script's hosts to host_permissions in manifest.json too.
 const SCRIPTS = [
