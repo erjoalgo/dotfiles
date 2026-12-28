@@ -33,8 +33,9 @@
 (defun maybe-init-authinfo (&key force)
   (when (or force (null (authinfo:get-by :app app-name)))
     (authinfo:persist-authinfo-line
-     :line-prefix (format nil "app ~A" app-name)
-     :required-keys '("machine" "apikey"))))
+     `((:name "app" :value ,app-name)
+       (:name "machine" :prompt ,(format nil "enter machine (app ~A): " app-name))
+       (:name "apikey" :prompt ,(format nil "enter apikey (app ~A): " app-name))))))
 
 (defun request (path &key method json content-type (url-encoder #'drakma:url-encode))
   (maybe-init-authinfo)
