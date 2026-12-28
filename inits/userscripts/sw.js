@@ -68,6 +68,22 @@ async function runScript(script, target) {
   }
 }
 
+// Evaluates to true only the first time it runs in a page.
+const IS_FIRST_RUN = `(() => {
+  const isFirst = !globalThis.userscriptsRan;
+  globalThis.userscriptsRan = true;
+  return isFirst;
+})()`;
+
+// Going back can restore a page from memory with its scripts still running.
+async function isFirstRun(target) {
+  const [{ result }] = await chrome.userScripts.execute({
+    target,
+    js: [{ code: IS_FIRST_RUN }]
+  });
+  return result;
+}
+
 async function onPageLoad({ tabId, frameId, documentId }) {
   if (frameId !== 0) {
     return;
@@ -90,6 +106,10 @@ async function onPageLoad({ tabId, frameId, documentId }) {
     return;
   }
   const target = { tabId, documentIds: [documentId] };
+  const firstRun = await isFirstRun(target);
+  if (!firstRun) {
+    return;
+  }
   await Promise.all(scripts.map((script) => runScript(script, target)));
 }
 
