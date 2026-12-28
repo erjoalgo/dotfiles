@@ -48,6 +48,7 @@
    (:file "url-launcher")
    (:file "text-shortcuts")
    (:file "startup-apps")
+   (:file "browser-dialogs")
    (:file "run-raise-programs")
    (:file "per-window-bindings")
    ;; (:file "top-map-bindings") TODO too many side-effects. loaded dynamically
