@@ -1,5 +1,22 @@
 (in-package :STUMPWM)
 
+(defun show-browser-dialog-in-hidden-group (win)
+  "Switch to the group of a new browser dialog that isn't in the current
+group. Chromium's \"Leave site?\" dialog blocks input to all its windows."
+  (let* ((browser-p (member (window-class win) *browser-classes*
+                            :test #'string-equal))
+         (dialog-p (window-transient-p win))
+         (group (window-group win))
+         (hidden-p (not (eq group (current-group)))))
+    (when (and browser-p dialog-p hidden-p)
+      (message "showing ~A dialog \"~A\" in group ~A"
+               (window-class win) (window-name win) (group-name group))
+      (switch-to-group group))))
+
+;; add-hook prepends: adding this first makes it run after
+;; raise-window-in-original-group, which may move the window.
+(add-hook stumpwm:*new-window-hook* 'show-browser-dialog-in-hidden-group)
+
 (defvar pid-original-group-alist nil
   "An alist (PID . (GROUP . TIMESTAMP)) that records
 the group/workspace in which a process was originally started")
