@@ -1,5 +1,7 @@
-// Bump the version in manifest.json with every change to this directory, so
-// chrome://extensions shows whether Chrome has loaded it.
+// Bump the version in manifest.json with every change to this directory, to see
+// in chrome://extensions which one Chrome has read. Then reload the extension
+// there: after only a browser restart, Chrome can show the new version but keep
+// running the old copy of this file.
 
 // Scripts to run, with match patterns for the pages to run them on.
 // Add each script's hosts to host_permissions in manifest.json too.
@@ -68,14 +70,23 @@ async function runScript(script, target) {
   }
 }
 
+// Navigating clears a tab's badge.
+async function restoreBadge({ tabId, frameId }) {
+  if (frameId !== 0) {
+    return;
+  }
+  const off = await isOff(tabId);
+  if (off) {
+    await chrome.action.setBadgeText({ tabId, text: 'off' });
+  }
+}
+
 async function onPageLoad({ tabId, frameId, documentId }) {
   if (frameId !== 0) {
     return;
   }
   const off = await isOff(tabId);
   if (off) {
-    // Navigating clears a tab's badge.
-    await chrome.action.setBadgeText({ tabId, text: 'off' });
     return;
   }
   const scripts = await matchingScripts(tabId);
@@ -118,7 +129,10 @@ async function clearRegistered() {
 }
 
 chrome.runtime.onInstalled.addListener(clearRegistered);
-chrome.webNavigation.onCommitted.addListener(onPageLoad);
+chrome.webNavigation.onCommitted.addListener(restoreBadge);
+// Not onCommitted, which also fires when going back restores a page from memory
+// with its scripts still running.
+chrome.webNavigation.onDOMContentLoaded.addListener(onPageLoad);
 chrome.action.onClicked.addListener(toggleTab);
 chrome.tabs.onRemoved.addListener((tabId) =>
   chrome.storage.session.remove(offKey(tabId))
