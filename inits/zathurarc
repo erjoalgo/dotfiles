@@ -76,6 +76,8 @@ set selection-clipboard clipboard
 # map + zoom in
 # map + zoom in
 
+set guioptions none
+
 # Local Variables:
 # comment-start: "#"
 # End:
