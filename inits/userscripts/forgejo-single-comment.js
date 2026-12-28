@@ -4,8 +4,21 @@
 // Forgejo's own shortcut submits the form without a button, which starts a
 // draft review that nobody else sees until it is submitted.
 //
-// Forms without that button (replies, or while a draft review is open) keep
-// Forgejo's behavior.
+// While a draft is open Forgejo doesn't offer that button, but it still accepts
+// a single comment, publishing the whole draft with it. "Add review comment"
+// still adds to the draft.
+//
+// Replies keep Forgejo's behavior, which posts them right away.
+
+function submitAsSingle(draftButton) {
+  const { name, value } = draftButton;
+  draftButton.name = 'single_review';
+  draftButton.value = 'true';
+  // Forgejo reads the button's name and value before click() returns.
+  draftButton.click();
+  draftButton.name = name;
+  draftButton.value = value;
+}
 
 document.addEventListener(
   'keydown',
@@ -15,13 +28,18 @@ document.addEventListener(
       return;
     }
     const form = e.target.closest('form');
-    const button = form?.querySelector('button[name="single_review"]');
-    if (!button) {
+    const singleButton = form?.querySelector('button[name="single_review"]');
+    const draftButton = form?.querySelector('button[name="pending_review"]');
+    if (!singleButton && !draftButton) {
       return;
     }
     e.preventDefault();
     e.stopImmediatePropagation();
-    button.click();
+    if (singleButton) {
+      singleButton.click();
+    } else {
+      submitAsSingle(draftButton);
+    }
   },
   // Capture, to run before Forgejo's handler.
   true
