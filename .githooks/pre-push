@@ -4,7 +4,13 @@ set -euo pipefail
 #
 # Ensure that no commit breaks erjoalgo-stumpwmrc
 
-if sbcl --eval "(asdf:find-system :stumpwm)" --non-interactive; then
+if ! command -v sbcl > /dev/null; then
+    echo "no sbcl: skipping the erjoalgo-stumpwmrc compile check" >&2
+elif ! sbcl --noinform --non-interactive --eval "(require :asdf)" \
+     --eval "(handler-case (asdf:find-system :stumpwm)
+               (error (e) (format *error-output* \"~A~%\" e) (uiop:quit 1)))"; then
+    echo "ASDF can't find stumpwm: skipping the erjoalgo-stumpwmrc compile check" >&2
+else
     # "//" searches lisp/ recursively (cladaver is in lisp/cladaver/); a trailing
     # ":" keeps the rest of the source registry after it
     OUTPUT=$(CL_SOURCE_REGISTRY="$(git rev-parse --show-toplevel)/lisp//:" sbcl \
