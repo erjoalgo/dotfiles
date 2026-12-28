@@ -70,20 +70,15 @@ async function runScript(script, target) {
   }
 }
 
-// Evaluates to true only the first time it runs in a page.
-const IS_FIRST_RUN = `(() => {
-  const isFirst = !globalThis.userscriptsRan;
-  globalThis.userscriptsRan = true;
-  return isFirst;
-})()`;
-
-// Going back can restore a page from memory with its scripts still running.
-async function isFirstRun(target) {
-  const [{ result }] = await chrome.userScripts.execute({
-    target,
-    js: [{ code: IS_FIRST_RUN }]
-  });
-  return result;
+// Navigating clears a tab's badge.
+async function restoreBadge({ tabId, frameId }) {
+  if (frameId !== 0) {
+    return;
+  }
+  const off = await isOff(tabId);
+  if (off) {
+    await chrome.action.setBadgeText({ tabId, text: 'off' });
+  }
 }
 
 async function onPageLoad({ tabId, frameId, documentId }) {
@@ -92,8 +87,6 @@ async function onPageLoad({ tabId, frameId, documentId }) {
   }
   const off = await isOff(tabId);
   if (off) {
-    // Navigating clears a tab's badge.
-    await chrome.action.setBadgeText({ tabId, text: 'off' });
     return;
   }
   const scripts = await matchingScripts(tabId);
@@ -108,10 +101,6 @@ async function onPageLoad({ tabId, frameId, documentId }) {
     return;
   }
   const target = { tabId, documentIds: [documentId] };
-  const firstRun = await isFirstRun(target);
-  if (!firstRun) {
-    return;
-  }
   await Promise.all(scripts.map((script) => runScript(script, target)));
 }
 
@@ -140,7 +129,10 @@ async function clearRegistered() {
 }
 
 chrome.runtime.onInstalled.addListener(clearRegistered);
-chrome.webNavigation.onCommitted.addListener(onPageLoad);
+chrome.webNavigation.onCommitted.addListener(restoreBadge);
+// Not onCommitted, which also fires when going back restores a page from memory
+// with its scripts still running.
+chrome.webNavigation.onDOMContentLoaded.addListener(onPageLoad);
 chrome.action.onClicked.addListener(toggleTab);
 chrome.tabs.onRemoved.addListener((tabId) =>
   chrome.storage.session.remove(offKey(tabId))
