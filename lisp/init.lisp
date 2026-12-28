@@ -1,5 +1,8 @@
 (in-package :STUMPWM)
 
+;; defined in .stumpwmrc, which loads this system
+(declaim (ftype function load-stumpwmrc-file))
+
 (defvar *battery-notification-thread*)
 
 (defvar *sms-fanout-reconnect-thread*)
