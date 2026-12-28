@@ -1,8 +1,5 @@
 (in-package :STUMPWM)
 
-;; defined by define-run-or-pull-program in top-map-bindings.lisp, which init loads
-(declaim (ftype function raise-browser raise-x-terminal-emulator))
-
 (defun start-apps-default ()
   (correct-screen-all-connected-displays)
   (raise-browser)

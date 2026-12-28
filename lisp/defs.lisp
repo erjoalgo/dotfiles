@@ -1,5 +1,11 @@
 (in-package :STUMPWM)
 
+;; defined outside this system: load-stumpwmrc-file in .stumpwmrc, which
+;; loads it; the raise-* commands by define-run-or-pull-program in
+;; top-map-bindings.lisp, which init.lisp loads at runtime
+(declaim (ftype function load-stumpwmrc-file
+                raise-browser raise-x-terminal-emulator))
+
 (defparameter *stumpwm-top-directory*
   ;; TODO find current file, e.g. __file__
   ;; (UIOP/LISP-BUILD:CURRENT-LISP-FILE-PATHNAME)
