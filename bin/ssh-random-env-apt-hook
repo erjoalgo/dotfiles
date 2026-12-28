@@ -5,17 +5,9 @@
 # build, because the patch was never installed or an openssh-client
 # upgrade put Debian's back, build the patch as USER in the background,
 # so apt doesn't wait on the build.
-#
-# -v also reports when ssh is already patched, which apt's runs leave
-# out since they happen after every dpkg run.
 
 set -euo pipefail
 
-VERBOSE=false
-if test "${1:-}" = -v; then
-    VERBOSE=true
-    shift
-fi
 USER_NAME=${1} && shift
 SELFD="$(dirname $(realpath $0))"
 SSH=/usr/bin/ssh
@@ -28,10 +20,8 @@ if ! SSH_VERSION=$("${SSH}" -V 2>&1); then
 fi
 if ! grep -qF ' Debian-' <<< "${SSH_VERSION}"; then
     # Still the patched build: this dpkg run didn't touch ssh.
-    if ${VERBOSE}; then
-        echo "ssh-random-env: ${SSH} is not Debian's build" \
-             "(${SSH_VERSION}); taking it as the patched one, nothing to do"
-    fi
+    echo "ssh-random-env: ${SSH} is not Debian's build" \
+         "(${SSH_VERSION}); taking it as the patched one, nothing to do"
     exit 0
 fi
 
