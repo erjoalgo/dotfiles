@@ -5,17 +5,9 @@ set -euo pipefail
 # Ensure that no commit breaks erjoalgo-stumpwmrc
 
 if sbcl --eval "(asdf:find-system :stumpwm)" --non-interactive; then
-    LISP_DIR="$(git rev-parse --show-toplevel)/lisp/"
-    OUTPUT=$(sbcl \
-                 --eval "(asdf:initialize-source-registry
-                           '(:source-registry (:directory \"${LISP_DIR}\")
-                             :inherit-configuration))" \
-                 --eval "(asdf:load-system :erjoalgo-stumpwmrc)" \
-                 --eval "(let ((loaded (asdf:system-source-directory :erjoalgo-stumpwmrc)))
-                           (unless (equal loaded (truename \"${LISP_DIR}\"))
-                             (error \"erjoalgo-stumpwmrc loaded from ~A, not ${LISP_DIR}\"
-                                    loaded)))" \
-                 --non-interactive \
+    # a trailing ":" keeps the rest of the source registry after this tree's lisp/
+    OUTPUT=$(CL_SOURCE_REGISTRY="$(git rev-parse --show-toplevel)/lisp/:" sbcl \
+                 --eval "(asdf:load-system :erjoalgo-stumpwmrc)" --non-interactive \
                  2>&1 | tee /dev/stderr)
     if grep -oP \
             "caught WARNING|undefined variable|Undefined function" \
