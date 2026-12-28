@@ -3,14 +3,15 @@
 set -euo pipefail
 
 function usage  {
-    echo "usage: expose-remote-port -t <SSH_HOST> [-b <LOCAL_BIND_ADDRESS>] [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]... [-- <SSH_OPTION>...]"
+    echo "usage: expose-remote-port -t <SSH_HOST> [-b <LOCAL_BIND_ADDRESS>] [-r <REMOTE_SERVICE_PORT>[:<LOCAL_LISTEN_PORT>]]... [-X] [-- <SSH_OPTION>...]"
+    echo "  -X  skip the x-service RemoteForward that ~/.ssh/config adds (SSH_NO_RFWD=1)"
 }
 
 
 COMMAND=(ssh -N -o ExitOnForwardFailure=yes)
 R_OPTS=()
 
-while getopts "b:r:R:t:h" OPT; do
+while getopts "b:r:R:t:Xh" OPT; do
     case ${OPT} in
         r)
             R_OPT=${OPTARG}
@@ -25,6 +26,10 @@ while getopts "b:r:R:t:h" OPT; do
         t)
             SSH_HOST_SPEC=${OPTARG}
             COMMAND+=(${OPTARG})
+            ;;
+        X)
+            # For servers that refuse remote forwards; see boot.sh.
+            export SSH_NO_RFWD=1
             ;;
         h)
             less $0
