@@ -20,6 +20,8 @@ if ! SSH_VERSION=$("${SSH}" -V 2>&1); then
 fi
 if ! grep -qF ' Debian-' <<< "${SSH_VERSION}"; then
     # Still the patched build: this dpkg run didn't touch ssh.
+    echo "ssh-random-env: ${SSH} is not Debian's build" \
+         "(${SSH_VERSION}); taking it as the patched one, nothing to do"
     exit 0
 fi
 
