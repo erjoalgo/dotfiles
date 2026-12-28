@@ -1,0 +1,18 @@
+#!/bin/bash
+
+# Exit 0 if SSH (default /usr/bin/ssh) is the binary openssh-client
+# installed, 1 if it isn't (e.g. the patched build), 2 on errors.
+
+set -euo pipefail
+
+SSH=${1:-/usr/bin/ssh}
+
+MD5SUMS=$(dpkg-query --control-path openssh-client md5sums)
+SSH_IN_PACKAGE=${SSH#/}
+if ! EXPECTED=$(grep -Po "^[0-9a-f]+(?=  ${SSH_IN_PACKAGE}\$)" "${MD5SUMS}"); then
+    echo "${SSH} is not listed in ${MD5SUMS}" >&2
+    exit 2
+fi
+
+ACTUAL=$(md5sum "${SSH}" | cut -d' ' -f1)
+test "${EXPECTED}" = "${ACTUAL}"
