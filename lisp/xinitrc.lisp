@@ -1,7 +1,6 @@
 (in-package :stumpwm)
 
 ;; things that used to be run by .xinitrc
-;; TODO this file should be loadable as an sbcl script with no extra dependencies
 
 (defun xmodmap-locate-file (&key
                               (hostname
@@ -79,26 +78,6 @@
                                 :output t
                                 :error t
                                 :wait nil)))))
-
-(unless (fboundp 'run-shell-command)
-  (defun run-shell-command (cmd &optional sync)
-    (declare (ignore sync))
-    (with-output-to-string (s)
-      (sb-ext:run-program "bash"
-                          (list "-c" cmd)
-                          :search t
-                          :wait t
-                          :output s)
-      s)))
-
-(unless (fboundp 'trim-spaces)
-  (defun trim-spaces (str)
-    (string-trim '(#\space #\tab #\newline) str)))
-
-(unless (fboundp 'which)
-  (defun which (program)
-    (trim-spaces (run-shell-command
-                  (format nil "which ~A" program)))))
 
 (defun xinitrc-init ()
   (loop for i below 3 do

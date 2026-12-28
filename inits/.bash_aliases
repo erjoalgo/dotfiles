@@ -322,7 +322,6 @@ complete -F _command wve
 alias wte='EDITOR=true VISUAL=true'
 complete -F _command wte
 
-alias xinitrc-reload='sbcl --script ~/.stumpwmrc.d/lisp/xinitrc.lisp'
 alias XDOTOOL-PRESS-CAPSLOCK='xdotool key Caps_Lock'
 alias mic-check="arecord -vv -f dat /dev/null"
 alias tma='tmux-attach'
