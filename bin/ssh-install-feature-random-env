@@ -23,8 +23,14 @@ if ! git pull fork --ff-only non-debian; then
     echo "WARN: pull failed."
 fi
 
-sudo apt-get update
-sudo apt-get install -y autoconf libcrypto++-dev libssl-dev
+BUILD_DEPS=(autoconf libcrypto++-dev libssl-dev)
+# dpkg-query and grep both exit 1 when some or all are missing.
+INSTALLED=$(dpkg-query -W -f='${db:Status-Status}\n' "${BUILD_DEPS[@]}" \
+                | grep -cx installed) || test $? = 1
+if test "${INSTALLED}" -lt "${#BUILD_DEPS[@]}"; then
+    sudo apt-get update
+    sudo apt-get install -y "${BUILD_DEPS[@]}"
+fi
 
 if test -e ./ssh; then
     rm ./ssh
