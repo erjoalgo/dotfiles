@@ -25,7 +25,8 @@
 	directory = /home/ealfonso/mnts/backup/docs
 	directory = /opt/git/
 	directory = /opt/git/chess-tactics
-	directory = /afs/asus.erjoalgo.com/home/ealfonso/git-bare/speculos
+	directory = /afs/asus.erjoalgo.com/home/ealfonso/git-bare/*
+	directory = /afs/asus.erjoalgo.com/home/ealfonso/git/*
 [push]
 	recurseSubmodules = on-demand
 [submodule]
