@@ -19,18 +19,28 @@ cd "${LOCAL_REPO}"
 git remote set-url fork https://github.com/erjoalgo/openssh-portable
 git fetch fork
 git checkout non-debian
-if git pull fork --ff-only non-debian; then
+if ! git pull fork --ff-only non-debian; then
     echo "WARN: pull failed."
 fi
 
-sudo apt-get update
-sudo apt-get install -y autoconf libcrypto++-dev libssl-dev
+BUILD_DEPS=(autoconf libcrypto++-dev libssl-dev)
+# dpkg-query and grep both exit 1 when some or all are missing.
+INSTALLED=$(dpkg-query -W -f='${db:Status-Status}\n' "${BUILD_DEPS[@]}" \
+                | grep -cx installed) || test $? = 1
+if test "${INSTALLED}" -lt "${#BUILD_DEPS[@]}"; then
+    sudo apt-get update
+    sudo apt-get install -y "${BUILD_DEPS[@]}"
+fi
 
 if test -e ./ssh; then
     rm ./ssh
 fi
 
-if ! ( autoreconf && ./configure && make ) && test -e ./ssh; then
+if ! ( autoreconf && ./configure && make ); then
+    if ! test -e ./ssh; then
+        echo "ERROR: build failed and ./ssh was not built" >&2
+        exit 1
+    fi
     echo "warn: proceeding on build failure since ./ssh was built"
 fi
 
@@ -38,7 +48,9 @@ fi
 SSH=$(which ssh)
 SSH_DEBIAN="${SSH}.debian"
 
-if ! test -e "${SSH_DEBIAN}"; then
+# Debian's build says e.g. "OpenSSH_10.0p2 Debian-7"; the fork's doesn't.
+SSH_VERSION=$("${SSH}" -V 2>&1)
+if ! test -e "${SSH_DEBIAN}" || grep -qF ' Debian-' <<< "${SSH_VERSION}"; then
     sudo mv "${SSH}" "${SSH_DEBIAN}"
 fi
 
